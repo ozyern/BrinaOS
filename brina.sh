@@ -61,6 +61,7 @@ super_list=$(grep "possible_super_list" bin/port_config |cut -d '=' -f 2)
 repackext4=$(grep "repack_with_ext4" bin/port_config |cut -d '=' -f 2)
 super_extended=$(grep "super_extended" bin/port_config |cut -d '=' -f 2)
 pack_method=$(grep "pack_method" bin/port_config | cut -d '=' -f 2)
+display_fix=$(grep "^display_fix=" bin/port_config | cut -d '=' -f 2)
 if [[ ${repackext4} == true ]]; then
     pack_type=EXT
 else
@@ -2964,6 +2965,24 @@ fi
 # ── Feather Engine: smoothness & performance tuning (SM8250 / SM8350) ────────
 source devices/common/feather/feather.sh
 apply_feather_engine "${base_device_family}" "${base_product_device}" "${base_product_model}"
+
+# -- display_fix (bin/port_config): replacement LCD panels ---------------------
+# Third-party LCDs report themselves as the stock AMOLED but only scan out at
+# 60 Hz, so SurfaceFlinger at 120 Hz misses nearly every frame. A boot service
+# locks 60 Hz (and touch game mode) via settings on every boot.
+if [[ "${display_fix}" == "true" ]];then
+    blue "display_fix: 60 Hz lock + touch game mode for replacement LCD panels"
+    cp -f devices/common/display_fix/brina_display_fix.sh build/portrom/images/system/system/bin/brina_display_fix.sh
+    cp -f devices/common/display_fix/brina_display_fix.rc build/portrom/images/system/system/etc/init/brina_display_fix.rc
+    chmod 755 build/portrom/images/system/system/bin/brina_display_fix.sh
+    df_fc="build/portrom/images/config/system_file_contexts"
+    df_fs="build/portrom/images/config/system_fs_config"
+    grep -q '^/system/system/bin/brina_display_fix\\.sh ' ${df_fc} || echo '/system/system/bin/brina_display_fix\.sh u:object_r:system_file:s0' >> ${df_fc}
+    grep -q '^/system/system/etc/init/brina_display_fix\\.rc ' ${df_fc} || echo '/system/system/etc/init/brina_display_fix\.rc u:object_r:system_file:s0' >> ${df_fc}
+    grep -q '^system/system/bin/brina_display_fix.sh ' ${df_fs} || echo 'system/system/bin/brina_display_fix.sh 0 2000 0755' >> ${df_fs}
+    grep -q '^system/system/etc/init/brina_display_fix.rc ' ${df_fs} || echo 'system/system/etc/init/brina_display_fix.rc 0 0 0644' >> ${df_fs}
+    green "display_fix applied"
+fi
 
 sparkle "💅  the glow-up"
 blue "Optimising system... giving it a little glow-up"
