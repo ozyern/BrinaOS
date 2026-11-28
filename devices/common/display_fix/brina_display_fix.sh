@@ -1,5 +1,6 @@
 #!/system/bin/sh
 # BrinaOS display_fix: for replacement (third-party) LCD panels.
+# 60 Hz lock, vivid colour mode, touch game mode.
 #
 # These panels pretend to be the stock Samsung AMOLED but only scan out at
 # 60 Hz (sde-crtc-0/measured_fps stays at 60 while SurfaceFlinger runs at
@@ -26,6 +27,10 @@ while [ $i -lt 10 ]; do
     esac
     i=$((i+1))
 done
+
+# Colour: the stock profile (oplus_customize_color_mode 1, sRGB) looks flat
+# and washed out on these LCDs; mode 0 (vivid) looks right.
+settings put secure oplus_customize_color_mode 0
 
 # Touch: the panel has no high report-rate mode (high_frame_support:0), but
 # game mode lowers the touch controller's filtering / latency.

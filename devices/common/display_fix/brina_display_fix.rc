@@ -1,5 +1,5 @@
-# BrinaOS display_fix (bin/port_config display_fix=true): 60 Hz + touch game
-# mode for third-party LCD panels. See /system/bin/brina_display_fix.sh.
+# BrinaOS display_fix (bin/port_config display_fix=true): 60 Hz, vivid colour
+# and touch game mode for third-party LCD panels. See /system/bin/brina_display_fix.sh.
 service brina_display_fix /system/bin/sh /system/bin/brina_display_fix.sh
     class main
     user root

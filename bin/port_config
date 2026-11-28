@@ -17,6 +17,6 @@ super_extended=false
 pack_method=stock
 
 # Replacement (third-party) LCD panel fix: true = lock the display to 60 Hz on every boot
-# (these panels only scan out at 60 Hz; 120 Hz makes almost every frame janky) and turn on
-# touch game mode. Leave false for the original AMOLED panel.
+# (these panels only scan out at 60 Hz; 120 Hz makes almost every frame janky), switch to the
+# vivid colour mode and turn on touch game mode. Leave false for the original AMOLED panel.
 display_fix=false

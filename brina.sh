@@ -2969,9 +2969,9 @@ apply_feather_engine "${base_device_family}" "${base_product_device}" "${base_pr
 # -- display_fix (bin/port_config): replacement LCD panels ---------------------
 # Third-party LCDs report themselves as the stock AMOLED but only scan out at
 # 60 Hz, so SurfaceFlinger at 120 Hz misses nearly every frame. A boot service
-# locks 60 Hz (and touch game mode) via settings on every boot.
+# locks 60 Hz, vivid colour and touch game mode via settings on every boot.
 if [[ "${display_fix}" == "true" ]];then
-    blue "display_fix: 60 Hz lock + touch game mode for replacement LCD panels"
+    blue "display_fix: 60 Hz lock + vivid colour + touch game mode for replacement LCD panels"
     cp -f devices/common/display_fix/brina_display_fix.sh build/portrom/images/system/system/bin/brina_display_fix.sh
     cp -f devices/common/display_fix/brina_display_fix.rc build/portrom/images/system/system/etc/init/brina_display_fix.rc
     chmod 755 build/portrom/images/system/system/bin/brina_display_fix.sh
