@@ -25,12 +25,14 @@ A *Short n' Sweet* toolkit for porting ColorOS and Realme UI to Snapdragon 865, 
 ./willpower.sh
 
 # 2. Espresso in, ColorOS out
-./brina.sh [--Brina] <BASEROM.zip> <PORTROM.zip> [PORTROM2.zip] [PARTITIONS]
+./brina.sh [--Brina] [--display-fix] <BASEROM.zip> <PORTROM.zip> [PORTROM2.zip] [PARTITIONS]
 ```
 
 Your flashable zip lands in `out/`. That's that me espresso. ☕
 
 > 🎀 **`--Brina`** puts on the full BrinaOS look — wordmark, OTA card, setup wizard. Leave it off and you get a clean port with the ROM's own branding. *Your call, babe.*
+>
+> 📱 **`--display-fix`** is for phones with a replacement (third-party) LCD: locks 60 Hz, vivid colour, touch game mode, ADFR off. Same as `display_fix=true` in `bin/port_config`. Stack it with `--Brina` if you want both.
 
 | 🎀 Script | 💋 What it does |
 | :--- | :--- |

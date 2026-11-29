@@ -6,9 +6,12 @@
 #  Feed it a base ROM and a port ROM, walk away, come back to a
 #  flashable zip. Espresso in, ColorOS out.
 #
-#  Usage:  ./brina.sh [--Brina] <BASEROM> <PORTROM> [PORTROM2] [PARTS]
+#  Usage:  ./brina.sh [--Brina] [--display-fix] <BASEROM> <PORTROM> [PORTROM2] [PARTS]
 #          --Brina applies the BrinaOS branding (wordmark, OTA card, setup-wizard
 #          theme, boot animation, Sabrina build props). Omit it for a clean port.
+#          --display-fix turns on display_fix (replacement LCD panels: 60 Hz lock,
+#          vivid colour, touch game mode, ADFR off), same as display_fix=true in
+#          bin/port_config. The flags can be combined and go in any position.
 #  Setup:  ./willpower.sh   (run this first -- it installs the deps)
 #  Helpers live in caffeine.sh.
 #
@@ -27,11 +30,15 @@ build_host="ReVork"
 # BrinaOS branding is opt-in. --Brina (anywhere in the args) turns it on; without
 # it the script produces a clean port with none of the BrinaOS cosmetics. Pull the
 # flag out of the args first so the positional BASEROM/PORTROM below still line up.
+# --display-fix does the same for display_fix (replacement LCD panels), so it
+# can go on the command line next to --Brina instead of editing bin/port_config.
 brina_mode=false
+display_fix_cli=false
 _args=()
 for _a in "$@"; do
     case "$_a" in
         --Brina|--brina) brina_mode=true ;;
+        --display-fix|--display_fix) display_fix_cli=true ;;
         *) _args+=("$_a") ;;
     esac
 done
@@ -62,6 +69,7 @@ repackext4=$(grep "repack_with_ext4" bin/port_config |cut -d '=' -f 2)
 super_extended=$(grep "super_extended" bin/port_config |cut -d '=' -f 2)
 pack_method=$(grep "pack_method" bin/port_config | cut -d '=' -f 2)
 display_fix=$(grep "^display_fix=" bin/port_config | cut -d '=' -f 2)
+[[ ${display_fix_cli} == true ]] && display_fix=true
 if [[ ${repackext4} == true ]]; then
     pack_type=EXT
 else
@@ -1489,6 +1497,13 @@ elif [[ -f "$targetSystemUI" ]]; then
     python3 bin/apk_copy_sigblock.py tmp/$(basename $targetSystemUI).bak build/${app_patch_folder}/patched/SystemUI.apk || error "Failed to restore SystemUI signing block"
     rm -f tmp/SystemUI.apkeditor.apk tmp/SystemUI.unaligned.apk
     cp -rfv build/${app_patch_folder}/patched/SystemUI.apk $targetSystemUI
+fi
+# The port's prebuilt SystemUI oat/vdex was compiled from the stock dex, so ART
+# rejects it for the patched dex and SystemUI runs interpreted (laggy) until
+# background dexopt. Drop it so it is compiled fresh for the patched APK.
+if [[ -f "$targetSystemUI" ]] && [[ -f build/${app_patch_folder}/patched/SystemUI.apk ]] && [[ -d "$(dirname $targetSystemUI)/oat" ]];then
+    rm -rf "$(dirname $targetSystemUI)/oat"
+    blue "Removed stale SystemUI oat"
 fi
 
 targetAOD=$(find build/portrom/images/ -name "Aod.apk")
@@ -2981,6 +2996,13 @@ if [[ "${display_fix}" == "true" ]];then
     grep -q '^/system/system/etc/init/brina_display_fix\\.rc ' ${df_fc} || echo '/system/system/etc/init/brina_display_fix\.rc u:object_r:system_file:s0' >> ${df_fc}
     grep -q '^system/system/bin/brina_display_fix.sh ' ${df_fs} || echo 'system/system/bin/brina_display_fix.sh 0 2000 0755' >> ${df_fs}
     grep -q '^system/system/etc/init/brina_display_fix.rc ' ${df_fs} || echo 'system/system/etc/init/brina_display_fix.rc 0 0 0644' >> ${df_fs}
+    # ADFR (adaptive refresh, AMOLED "fake frame" insertion) off for LCDs.
+    df_prop=build/portrom/images/my_product/etc/bruce/build.prop
+    if [[ -f ${df_prop} ]];then
+        sed -i '/^persist.oplus.display.vrr.adfr=/d' ${df_prop}
+        echo "persist.oplus.display.vrr.adfr=0" >> ${df_prop}
+    fi
+    unset df_prop
     green "display_fix applied"
 fi
 
