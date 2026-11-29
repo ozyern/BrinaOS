@@ -2863,6 +2863,37 @@ fi
 # Verified on device: the same APK in /product/overlay fixes it. Move the
 # device-independent GMS / Oplus config overlays there (the donor-project ones,
 # e.g. *.25825.apk, stay put).
+#
+# The region's own overlays in my_product/cust/<regionmark>/overlay (and its
+# <regionmark>-* variants, e.g. EUEX-ALL-CUST) must not stay there either: the
+# zygote fd allowlist in libandroid_runtime only takes the stock overlay dirs
+# (/my_product/overlay, /product/overlay, ...), so once system_server's fork
+# finds one of them open it aborts with "Not allowlisted (70):
+# /my_product/cust/EUEX/overlay/GmsConfigOverlaySearchSelector/...apk" and the
+# phone reboots a few seconds into the boot animation (EEA 17.0.1.203, seen on
+# device). Move them into my_product/overlay first, so the loop below carries
+# the GMS / Oplus config ones on to /product/overlay; a variant's copy of an
+# overlay already moved is dropped when it is the same file.
+if [[ -n ${regionmark} ]];then
+    for cust_overlay in build/portrom/images/my_product/cust/${regionmark}/overlay build/portrom/images/my_product/cust/${regionmark}-*/overlay;do
+        [[ -d ${cust_overlay} ]] || continue
+        for cust_dir in "${cust_overlay}"/*/;do
+            cust_name=$(basename "${cust_dir}")
+            if [[ -e build/portrom/images/my_product/overlay/${cust_name} ]];then
+                if diff -rq "${cust_dir}" "build/portrom/images/my_product/overlay/${cust_name}" >/dev/null;then
+                    rm -rf "${cust_dir}"
+                else
+                    yellow "Region overlay ${cust_name} differs from the one in my_product/overlay, keeping the first"
+                    rm -rf "${cust_dir}"
+                fi
+                continue
+            fi
+            mv -f "${cust_dir%/}" build/portrom/images/my_product/overlay/
+            green "Region overlay ${cust_name} moved out of $(dirname "${cust_overlay#build/portrom/images/}") (zygote allowlist)"
+        done
+        rmdir "${cust_overlay}" 2>/dev/null || true
+    done
+fi
 mkdir -p build/portrom/images/product/overlay
 for my_overlay_apk in $(find build/portrom/images/my_product/overlay -type f \( -name "*Gms*Overlay*.apk" -o -name "OplusConfigOverlay*.apk" \) 2>/dev/null);do
     if [[ -e build/portrom/images/product/overlay/$(basename "${my_overlay_apk}") ]];then
