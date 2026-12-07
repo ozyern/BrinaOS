@@ -352,6 +352,31 @@ patch_kernel_to_bootimg() {
     cd $work_dir
 }
 
+# Recovery (in the boot ramdisk) only trusts the OEM key in
+# system/etc/security/otacerts.zip, but our OTA zip is signed with
+# otatools/key/testkey, so sideloading it ends in "verification failed".
+# Add the testkey cert next to the OEM one.
+add_ota_testkey_cert() {
+    local ramdisk_dir=$1
+    local certs="${ramdisk_dir}/system/etc/security/otacerts.zip"
+    local testkey="${work_dir}/otatools/key/testkey.x509.pem"
+    if [[ ! -f "$certs" ]]; then
+        yellow "No otacerts.zip in boot ramdisk (no recovery here), skipping testkey cert"
+        return 0
+    fi
+    [[ -f "$testkey" ]] || { error "Missing ${testkey}"; exit 1; }
+    python3 -I - "$certs" "$testkey" <<'EOF' || { error "Failed to add testkey cert to otacerts.zip"; exit 1; }
+import sys, zipfile
+certs, testkey = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(certs) as z:
+    if "testkey.x509.pem" in z.namelist():
+        sys.exit(0)
+with zipfile.ZipFile(certs, "a", zipfile.ZIP_STORED) as z:
+    z.write(testkey, "testkey.x509.pem")
+EOF
+    green "Recovery now trusts testkey-signed OTA zips (otacerts.zip)"
+}
+
 patch_kernel() {
     kernel_file=$1
     dtb_file=$2
@@ -393,6 +418,7 @@ patch_kernel() {
         cd ramdisk || { error "Cannot enter ramdisk directory"; exit 1; }
         EXTRACT_UNSAFE_SYMLINKS=1 cpio -d -F ../ramdisk.cpio -i > /dev/null 2>&1
         cd ..
+        add_ota_testkey_cert "${tmp_dir}/ramdisk"
     fi
 
     disable_avb_verify "${tmp_dir}/"

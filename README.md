@@ -107,6 +107,7 @@ SM8250 and SM8350 ports get **Feather** automatically. It tunes SurfaceFlinger, 
 
 - **Recovery zip:** before it writes anything, it checks the device and project code, that the package isn't damaged, that every required image and partition is there, and your RAM type (DDR4 / DDR5) so you get the right XBL.
 - **Fastboot scripts:** they stop on a product mismatch, a missing image, or any flash that fails — no half-flashed phones.
+- **Sideload in recovery:** the patched boot image's recovery trusts the test key the OTA zip is signed with, so `adb sideload` no longer ends in "verification failed".
 
 ---
 
