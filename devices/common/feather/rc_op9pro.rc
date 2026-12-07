@@ -6,17 +6,17 @@
 
 on boot
 
-    # ── X1 Prime (cpu7) — LTPO 120Hz needs warm prime ───────────────────────
-    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 1209600
+    # ── X1 Prime (cpu7) — stock 844.8 MHz floor, input boost covers touch ────
+    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 844800
     write /sys/devices/system/cpu/cpu7/cpufreq/scaling_max_freq 2841600
     write /sys/devices/system/cpu/cpu7/cpufreq/schedutil/up_rate_limit_us 0
     write /sys/devices/system/cpu/cpu7/cpufreq/schedutil/down_rate_limit_us 2000
     write /sys/devices/system/cpu/cpu7/cpufreq/schedutil/hispeed_freq 1209600
 
     # ── A78 big cores (cpu4-6) — balanced for QHD+ compositor ────────────────
-    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 1075200
-    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 1075200
-    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 1075200
+    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 710400
     write /sys/devices/system/cpu/cpu4/cpufreq/scaling_max_freq 2457600
     write /sys/devices/system/cpu/cpu5/cpufreq/scaling_max_freq 2457600
     write /sys/devices/system/cpu/cpu6/cpufreq/scaling_max_freq 2457600
@@ -98,8 +98,8 @@ on boot
     write /sys/module/cpu_boost/parameters/input_boost_freq "0:1132800 4:1209600 7:1363200"
     write /sys/module/cpu_boost/parameters/input_boost_ms 80
 
-    # ── IRQ affinity ─────────────────────────────────────────────────────────
-    write /proc/irq/default_smp_affinity f0
+    # ── IRQ affinity — left at the kernel/vendor default ─────────────────────
+    # (f0 sent every new IRQ to the big+prime cores, waking them for each one)
 
     # ── cpuset ───────────────────────────────────────────────────────────────
     write /dev/cpuset/top-app/cpus 0-7
@@ -117,10 +117,10 @@ on boot
     write /sys/devices/system/cpu/sched_energy_aware 1
 
     # ── Sched load boost ─────────────────────────────────────────────────────
-    write /sys/devices/system/cpu/cpu7/sched_load_boost 15
-    write /sys/devices/system/cpu/cpu4/sched_load_boost 10
-    write /sys/devices/system/cpu/cpu5/sched_load_boost 10
-    write /sys/devices/system/cpu/cpu6/sched_load_boost 10
+    write /sys/devices/system/cpu/cpu7/sched_load_boost 0
+    write /sys/devices/system/cpu/cpu4/sched_load_boost 0
+    write /sys/devices/system/cpu/cpu5/sched_load_boost 0
+    write /sys/devices/system/cpu/cpu6/sched_load_boost 0
 
     # ── Sensor HAL / UFS HPB ─────────────────────────────────────────────────
     write /sys/kernel/debug/msm_vidc/ar50_lite/auto_resume 0
@@ -213,10 +213,10 @@ on property:vendor.perf.workloadclassifier.enable=false
     write /sys/devices/system/cpu/cpu1/cpufreq/scaling_min_freq 300000
     write /sys/devices/system/cpu/cpu2/cpufreq/scaling_min_freq 300000
     write /sys/devices/system/cpu/cpu3/cpufreq/scaling_min_freq 300000
-    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 1075200
-    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 1075200
-    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 1075200
-    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 1209600
+    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 844800
     write /proc/sys/kernel/sched_boost 0
     write /proc/sys/kernel/sched_boost_no_override 0
     write /sys/devices/system/cpu/bus_dcvs/DDR/boost_freq 2092000
@@ -247,7 +247,7 @@ on property:sys.battery.temp_high=0
 
 # ── Screen on/off CPU/GPU floor adjustment ───────────────────────────────────
 on property:sys.display.suspend=0
-    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 1209600
+    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 844800
     write /sys/class/kgsl/kgsl-3d0/min_gpuclk 200000000
     write /sys/class/kgsl/kgsl-3d0/devfreq/min_freq 200000000
 
@@ -273,20 +273,20 @@ on property:sys.boot_completed=1
     write /sys/devices/system/cpu/cpu1/cpufreq/scaling_min_freq 300000
     write /sys/devices/system/cpu/cpu2/cpufreq/scaling_min_freq 300000
     write /sys/devices/system/cpu/cpu3/cpufreq/scaling_min_freq 300000
-    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 1075200
-    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 1075200
-    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 1075200
-    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 1209600
+    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 844800
     # hispeed_freq
     write /sys/devices/system/cpu/cpu4/cpufreq/schedutil/hispeed_freq 1132800
     write /sys/devices/system/cpu/cpu5/cpufreq/schedutil/hispeed_freq 1132800
     write /sys/devices/system/cpu/cpu6/cpufreq/schedutil/hispeed_freq 1132800
     write /sys/devices/system/cpu/cpu7/cpufreq/schedutil/hispeed_freq 1209600
     # sched_load_boost
-    write /sys/devices/system/cpu/cpu7/sched_load_boost 15
-    write /sys/devices/system/cpu/cpu4/sched_load_boost 10
-    write /sys/devices/system/cpu/cpu5/sched_load_boost 10
-    write /sys/devices/system/cpu/cpu6/sched_load_boost 10
+    write /sys/devices/system/cpu/cpu7/sched_load_boost 0
+    write /sys/devices/system/cpu/cpu4/sched_load_boost 0
+    write /sys/devices/system/cpu/cpu5/sched_load_boost 0
+    write /sys/devices/system/cpu/cpu6/sched_load_boost 0
     # EAS thresholds
     write /proc/sys/kernel/sched_upmigrate 80
     write /proc/sys/kernel/sched_downmigrate 65
@@ -315,8 +315,7 @@ on property:sys.boot_completed=1
     write /sys/class/kgsl/kgsl-3d0/bus_split 0
     write /sys/class/kgsl/kgsl-3d0/wake_nice -10
     write /sys/class/kgsl/kgsl-3d0/throttling 1
-    # IRQ + bus
-    write /proc/irq/default_smp_affinity f0
+    # Bus
     write /sys/devices/system/cpu/bus_dcvs/LLCC/boost_freq 200000
     write /sys/devices/system/cpu/bus_dcvs/DDR/boost_freq 2092000
     write /sys/devices/system/cpu/bus_dcvs/CCI/boost_freq 480000
