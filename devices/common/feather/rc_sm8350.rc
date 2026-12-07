@@ -23,13 +23,13 @@ on boot
     write /proc/sys/kernel/sched_walt_init_task_load_pct 15
 
     # ── CPU frequency floors ─────────────────────────────────────────────────
-    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 1132800
-    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 1132800
-    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 1132800
+    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 710400
     write /sys/devices/system/cpu/cpu4/cpufreq/scaling_max_freq 2457600
     write /sys/devices/system/cpu/cpu5/cpufreq/scaling_max_freq 2457600
     write /sys/devices/system/cpu/cpu6/cpufreq/scaling_max_freq 2457600
-    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 1228800
+    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 844800
     write /sys/devices/system/cpu/cpu7/cpufreq/scaling_max_freq 2841600
 
     # ── Schedutil rate limits ────────────────────────────────────────────────
@@ -109,8 +109,8 @@ on boot
     write /dev/cpuctl/background/cpu.uclamp.max 50
     write /dev/cpuctl/system-background/cpu.uclamp.max 40
 
-    # ── IRQ affinity — display/touch to big+prime ────────────────────────────
-    write /proc/irq/default_smp_affinity f0
+    # ── IRQ affinity — left at the kernel/vendor default ─────────────────────
+    # (f0 sent every new IRQ to the big+prime cores, waking them for each one)
 
     # ── Bus DCVS floors ──────────────────────────────────────────────────────
     write /sys/devices/system/cpu/bus_dcvs/CCI/boost_freq 480000
@@ -240,10 +240,10 @@ on property:vendor.perf.workloadclassifier.enable=false
     write /sys/devices/system/cpu/cpu1/cpufreq/scaling_min_freq 300000
     write /sys/devices/system/cpu/cpu2/cpufreq/scaling_min_freq 300000
     write /sys/devices/system/cpu/cpu3/cpufreq/scaling_min_freq 300000
-    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 1132800
-    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 1132800
-    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 1132800
-    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 1228800
+    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 844800
     write /sys/devices/system/cpu/bus_dcvs/DDR/boost_freq 2092000
     write /sys/devices/system/cpu/bus_dcvs/CCI/boost_freq 480000
     write /sys/devices/system/cpu/bus_dcvs/LLCC/boost_freq 200000
@@ -278,6 +278,10 @@ on property:vendor.power.gaming_mode=1
     write /proc/sys/vm/dirty_expire_centisecs 1000
 
 on property:vendor.power.gaming_mode=0
+    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 844800
     write /sys/class/kgsl/kgsl-3d0/devfreq/adreno_tz/upthreshold 45
     write /sys/class/kgsl/kgsl-3d0/devfreq/adreno_tz/downdifferential 10
     write /sys/devices/system/cpu/bus_dcvs/DDR/boost_freq 2092000
@@ -289,10 +293,10 @@ on property:vendor.power.gaming_mode=0
 # ── Post-boot re-assertion ───────────────────────────────────────────────────
 on property:sys.boot_completed=1
     start fstrim
-    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 1132800
-    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 1132800
-    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 1132800
-    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 1228800
+    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_min_freq 710400
+    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq 844800
     write /sys/class/kgsl/kgsl-3d0/nap_allowed 1
     write /sys/class/kgsl/kgsl-3d0/perfcounter 0
     write /sys/class/kgsl/kgsl-3d0/min_gpuclk 180000000
