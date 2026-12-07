@@ -355,17 +355,22 @@ patch_kernel_to_bootimg() {
 # Recovery (in the boot ramdisk) only trusts the OEM key in
 # system/etc/security/otacerts.zip, but our OTA zip is signed with
 # otatools/key/testkey, so sideloading it ends in "verification failed".
-# Add the testkey cert next to the OEM one.
+# Add the testkey cert next to the OEM one. Works on the uncompressed
+# ramdisk.cpio through magiskboot, so it does not need the host's cpio.
 add_ota_testkey_cert() {
-    local ramdisk_dir=$1
-    local certs="${ramdisk_dir}/system/etc/security/otacerts.zip"
+    local ramdisk_cpio=$1
+    local entry="system/etc/security/otacerts.zip"
     local testkey="${work_dir}/otatools/key/testkey.x509.pem"
-    if [[ ! -f "$certs" ]]; then
+    if ! magiskboot cpio "$ramdisk_cpio" "exists $entry" > /dev/null 2>&1; then
         yellow "No otacerts.zip in boot ramdisk (no recovery here), skipping testkey cert"
         return 0
     fi
     [[ -f "$testkey" ]] || { error "Missing ${testkey}"; exit 1; }
-    python3 -I - "$certs" "$testkey" <<'EOF' || { error "Failed to add testkey cert to otacerts.zip"; exit 1; }
+    local certs
+    certs=$(mktemp --suffix=.zip) || { error "mktemp failed"; exit 1; }
+    magiskboot cpio "$ramdisk_cpio" "extract $entry $certs" > /dev/null 2>&1 \
+        || { rm -f "$certs"; error "Failed to extract otacerts.zip"; exit 1; }
+    python3 -I - "$certs" "$testkey" <<'EOF' || { rm -f "$certs"; error "Failed to add testkey cert to otacerts.zip"; exit 1; }
 import sys, zipfile
 certs, testkey = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(certs) as z:
@@ -374,6 +379,9 @@ with zipfile.ZipFile(certs) as z:
 with zipfile.ZipFile(certs, "a", zipfile.ZIP_STORED) as z:
     z.write(testkey, "testkey.x509.pem")
 EOF
+    magiskboot cpio "$ramdisk_cpio" "add 0644 $entry $certs" > /dev/null 2>&1 \
+        || { rm -f "$certs"; error "Failed to put otacerts.zip back in the ramdisk"; exit 1; }
+    rm -f "$certs"
     green "Recovery now trusts testkey-signed OTA zips (otacerts.zip)"
 }
 
@@ -413,12 +421,15 @@ patch_kernel() {
                 $comp -dc ramdisk.cpio."$comp" > ramdisk.cpio
             fi
         fi
+        # Before the extract/repack below: that needs the host's cpio and,
+        # without it, silently keeps ramdisk.cpio as it is.
+        add_ota_testkey_cert "${tmp_dir}/ramdisk.cpio"
+        command -v cpio > /dev/null 2>&1 || yellow "cpio is not installed, so the other ramdisk edits are skipped (sudo apt install cpio)"
         mkdir -p ramdisk
         chmod 755 ramdisk
         cd ramdisk || { error "Cannot enter ramdisk directory"; exit 1; }
         EXTRACT_UNSAFE_SYMLINKS=1 cpio -d -F ../ramdisk.cpio -i > /dev/null 2>&1
         cd ..
-        add_ota_testkey_cert "${tmp_dir}/ramdisk"
     fi
 
     disable_avb_verify "${tmp_dir}/"
