@@ -83,6 +83,8 @@ Android 17 port ROMs on SM8250 / SM8350 vendors are **experimental**. No receipt
 | **Vendor overlay & `/dev/ion` labels** | Re-applied right before the images are packed, so enforcing mode doesn't get its heart broken. |
 | **qspm `renameat2`** | No more `SIGSYS` heartbreak for `qspmhal`. |
 | **Wi-Fi RRO** | Fixes the radioStats crash. Wi-Fi stays short n' sweet. |
+| **RIL `subsys_daemon` libc++** *(SM8350)* | The A17 subsys stack needs a newer libc++ than the Android 11 vendor's VNDK v30. It gets its own copy as `/odm/lib64/libcxx.so`, so `subsys_daemon` starts instead of crash-looping every 2.5 s and draining the battery. |
+| **Hotspot (netd `dnsmasq` spawn)** | Old 4.19/5.4 kernels have no `close_range`, so netd's `dnsmasq` died before it started and the hotspot shut off ~1.5 s after turning on. netd now spawns it without `CLOEXEC_DEFAULT`. |
 | **OMAPI / VINTF, NFC, AudioEffectCenter** | Secure element, NFC defaults and the audio effects app all show up for work. |
 | **Perf HAL & display panel sepolicy** | Gated to SM8250 / SM8350, so nobody else gets fixes they don't need. |
 | **HIDL IMS** *(optional)* | Drop `ims-hidl-android17.apk` into `devices/common/` and VoLTE gets a HIDL-friendly IMS. No APK, no change. |
