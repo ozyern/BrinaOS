@@ -1076,6 +1076,26 @@ if [[  ${port_android_version} -ge 15 ]]; then
         if [[ ${port_android_version} -ge 17 && -f devices/common/ril_fix_A17_SM8350.zip ]];then
             blue "Fixing RIL for Android 17 (subsys_radio V1 / subsys V5)"
             unzip -o devices/common/ril_fix_A17_SM8350.zip -d ${work_dir}/build/portrom/images/
+            # That stack is built against a newer libc++ than the Android 11
+            # vendor's VNDK v30 one (no basic_ostringstream/ifstream vtables etc.):
+            # subsys_daemon dies with "CANNOT LINK EXECUTABLE" every ~2.5 s, init
+            # restarts it forever and com.oplus.subsys polls the three missing
+            # ISubsys/ISubsysRadio services once a second -- a constant battery
+            # drain. Give the stack the port's own libc++ as /odm/lib64/libcxx.so
+            # (same-length rename); every other vendor process keeps VNDK v30.
+            ril_cxx_src=build/portrom/images/system/system/lib64/libc++.so
+            if [[ -f ${ril_cxx_src} ]];then
+                cp -f ${ril_cxx_src} build/portrom/images/odm/lib64/libcxx.so
+                ril_cxx_elfs=(build/portrom/images/odm/lib64/libcxx.so)
+                while read -r ril_entry;do
+                    [[ -f build/portrom/images/${ril_entry} ]] && ril_cxx_elfs+=(build/portrom/images/${ril_entry})
+                done < <(unzip -Z1 devices/common/ril_fix_A17_SM8350.zip | grep -E '(\.so|/bin/hw/[^/]+)$')
+                python3 bin/patch_elf_needed.py libc++.so libcxx.so "${ril_cxx_elfs[@]}" || { error "Failed to give the A17 RIL stack its libc++"; exit 1; }
+                green "A17 RIL stack links its own libc++ -- subsys_daemon starts instead of crash-looping"
+                unset ril_cxx_src ril_cxx_elfs ril_entry
+            else
+                yellow "No system libc++.so to give the A17 RIL stack; subsys_daemon will not link on a VNDK v30 vendor"
+            fi
             sed -i '/subsys_interface.subsys_radio<\/name>/{n;s|<version>4</version>|<version>1</version>|}' \
                 build/portrom/images/odm/etc/vintf/network_manifest_dsds.xml \
                 build/portrom/images/odm/etc/vintf/network_manifest_ssss.xml \
@@ -2833,6 +2853,22 @@ if [[ ${port_android_version} == 17 ]];then
             python3 bin/patch_qspm_waitforservice.py "${a17_qspm_path}" || { error "Failed to patch ${a17_qspm_lib}"; exit 1; }
             green "${a17_qspm_lib} falls back to the HIDL qspmhal -- no more waiting on the AIDL one"
         done
+    fi
+
+    # Hotspot: netd spawns dnsmasq with POSIX_SPAWN_CLOEXEC_DEFAULT, which the
+    # A17 bionic implements with close_range(CLOSE_RANGE_CLOEXEC) and no
+    # fallback. The 4.19/5.4 kernels of these SoCs lack close_range, so the
+    # child exits 127 before exec, netd gets "Broken pipe" on setDnsForwarders
+    # and Tethering turns the hotspot off ~1.5 s after it starts. Drop the flag.
+    a17_netd="build/portrom/images/system/system/bin/netd"
+    if [[ -f "${a17_netd}" ]];then
+        [[ -f build/diagnostics/a17-compat/originals/netd ]] || cp -p "${a17_netd}" build/diagnostics/a17-compat/originals/netd
+        python3 bin/patch_netd_spawn_cloexec.py "${a17_netd}"
+        case $? in
+            0) green "netd spawns dnsmasq without close_range -- hotspot stays up" ;;
+            2) yellow "netd does not use posix_spawnattr_setflags, hotspot patch not needed" ;;
+            *) error "Failed to patch netd for the hotspot"; exit 1 ;;
+        esac
     fi
 fi
 
