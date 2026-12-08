@@ -3616,7 +3616,21 @@ if [[ $pack_method == "stock" ]];then
     pushd otatools
     export PATH=$(pwd)/bin/:$PATH
     mkdir -p ${work_dir}/out/$target_folder
-    ./bin/ota_from_target_files --max_threads=$(nproc) --enable_zucchini=false --enable_lz4diff=false ${work_dir}/out/target/product/${base_product_device}/ ${work_dir}/out/${base_product_device}-ota_full-${port_rom_version}-user-${port_android_version}.0.zip
+    # delta_generator compresses one chunk per thread and runs many partitions at
+    # once; with $(nproc) threads on a small-RAM box (e.g. WSL) it gets OOM-killed.
+    # Budget ~1 GiB of RAM+swap per thread. Override with OTA_THREADS=<n>.
+    if [[ -z "$OTA_THREADS" ]]; then
+        mem_kb=$(awk '/MemAvailable|SwapFree/ {s+=$2} END {print s}' /proc/meminfo 2>/dev/null)
+        OTA_THREADS=$(( ${mem_kb:-0} / 1048576 ))
+        (( OTA_THREADS < 2 )) && OTA_THREADS=2
+        (( OTA_THREADS > $(nproc) )) && OTA_THREADS=$(nproc)
+    fi
+    blue "Generating OTA payload with $OTA_THREADS thread(s)"
+    if ! ./bin/ota_from_target_files --max_threads=$OTA_THREADS --enable_zucchini=false --enable_lz4diff=false ${work_dir}/out/target/product/${base_product_device}/ ${work_dir}/out/${base_product_device}-ota_full-${port_rom_version}-user-${port_android_version}.0.zip; then
+        popd
+        error "ota_from_target_files failed (exit -9 = out of memory: retry with OTA_THREADS=2 or give WSL more memory)"
+        exit 1
+    fi
     popd
     ziphash=$(md5sum out/${base_product_device}-ota_full-${port_rom_version}-user-${port_android_version}.0.zip |head -c 10)
     mv -f out/${base_product_device}-ota_full-${port_rom_version}-user-${port_android_version}.0.zip out/$target_folder/ota_full-${rom_version}-${port_product_model}-${pack_timestamp}-$regionmark-${portrom_version_security_patch}-${ziphash}.zip
