@@ -2760,15 +2760,19 @@ if [[ ${port_android_version} == 17 ]];then
     # as successful"), so on a vendor without the AIDL HAL every boot eats one
     # of the 7 retries and the phone drops to the bootloader with the slot
     # marked unbootable. Mark the boot successful with a HIDL bootctl instead.
-    # The rc runs it without a domain transition, which init only allows while
-    # SELinux is permissive (PORT_SELINUX_PERMISSIVE, the default).
+    # It is labelled update_verifier_exec: as plain system_file init never ran
+    # it, even with SELinux permissive (no domain to switch to; slot _b was
+    # still unmarked after many boots on the 9 Pro and fell back to the empty
+    # _a). init then switches to update_verifier, which platform policy already
+    # lets use the boot HAL (hal_bootctl_client); no denials on device.
     if ! grep -rhs -A2 'format="aidl"' build/portrom/images/vendor/etc/vintf build/portrom/images/odm/etc/vintf 2>/dev/null | grep -q "android.hardware.boot";then
         cp -f devices/common/a17_bootctl/bootctl_hidl build/portrom/images/system/system/bin/bootctl_hidl
         chmod 755 build/portrom/images/system/system/bin/bootctl_hidl
         cp -f devices/common/a17_bootctl/brina_mark_boot.rc build/portrom/images/system/system/etc/init/brina_mark_boot.rc
         a17_fc="build/portrom/images/config/system_file_contexts"
         a17_fs="build/portrom/images/config/system_fs_config"
-        grep -q '^/system/system/bin/bootctl_hidl ' ${a17_fc} || echo '/system/system/bin/bootctl_hidl u:object_r:system_file:s0' >> ${a17_fc}
+        sed -i '/^\/system\/system\/bin\/bootctl_hidl /d' ${a17_fc}
+        echo '/system/system/bin/bootctl_hidl u:object_r:update_verifier_exec:s0' >> ${a17_fc}
         grep -q '^/system/system/etc/init/brina_mark_boot\\.rc ' ${a17_fc} || echo '/system/system/etc/init/brina_mark_boot\.rc u:object_r:system_file:s0' >> ${a17_fc}
         grep -q '^system/system/bin/bootctl_hidl ' ${a17_fs} || echo 'system/system/bin/bootctl_hidl 0 2000 0755' >> ${a17_fs}
         grep -q '^system/system/etc/init/brina_mark_boot.rc ' ${a17_fs} || echo 'system/system/etc/init/brina_mark_boot.rc 0 0 0644' >> ${a17_fs}
@@ -2931,7 +2935,12 @@ if [[ -n ${regionmark} ]];then
     done
 fi
 mkdir -p build/portrom/images/product/overlay
-for my_overlay_apk in $(find build/portrom/images/my_product/overlay -type f \( -name "*Gms*Overlay*.apk" -o -name "OplusConfigOverlay*.apk" \) 2>/dev/null);do
+# Also the AI config overlays (OplusAiConfigOverlayCircleToSearch sets
+# config_defaultContextualSearchPackageName: without it system_server never
+# starts the contextual_search service and Circle to Search does nothing) and
+# SystemUI's fingerprint animation styles (category.systemui.fingerprint.anim.*,
+# what Settings' fingerprint animation picker lists). Verified on device.
+for my_overlay_apk in $(find build/portrom/images/my_product/overlay -type f \( -name "*Gms*Overlay*.apk" -o -name "OplusConfigOverlay*.apk" -o -name "OplusAiConfigOverlay*.apk" -o -name "SystemUIFingerprintRes_*.apk" \) 2>/dev/null);do
     if [[ -e build/portrom/images/product/overlay/$(basename "${my_overlay_apk}") ]];then
         yellow "Overlay $(basename "${my_overlay_apk}") already in /product/overlay, skipping"
         continue
