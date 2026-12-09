@@ -1554,10 +1554,15 @@ if [[ -f "${targetWallpapers}" ]] && [[ ${port_android_version:-0} -ge 16 ]] && 
    grep -aFq 'oplus_keyguard_workshop_aod_support' "${targetWallpapers}"; then
     cp -p -- "${targetWallpapers}" "tmp/$(basename "${targetWallpapers}").bak" || exit 1
     java -jar bin/apktool/APKEditor.jar d -f -i "${targetWallpapers}" -o tmp/Wallpapers $extra_args || exit 1
-    targetWallpapersGateSmali=$(find tmp/Wallpapers -type f -path '*/com/oplus/wallpapers/rely/utils/m$z.smali' -print -quit)
-    if [[ -n "${targetWallpapersGateSmali}" ]] && \
-       grep -qF 'oplus_keyguard_workshop_aod_support' "${targetWallpapersGateSmali}"; then
-        python3 bin/patch_inspiration_aod_gate.py "${targetWallpapersGateSmali}" || exit 1
+    # The gate moves between builds (16.1: rely/utils/m$z.smali, COS17:
+    # rely/utils/AppFeatureUtil$isSupportInspirationAod$2.smali), so find it
+    # by its marker. Unpatched, Wallpapers & style hides the Flux (Seamless)
+    # themes even though AOD itself offers Seamless.
+    mapfile -t targetWallpapersGateSmali < <(grep -rlF 'oplus_keyguard_workshop_aod_support' tmp/Wallpapers --include='*.smali')
+    if (( ${#targetWallpapersGateSmali[@]} > 0 )); then
+        for gateSmali in "${targetWallpapersGateSmali[@]}"; do
+            python3 bin/patch_inspiration_aod_gate.py "${gateSmali}" || exit 1
+        done
         java -jar bin/apktool/APKEditor.jar b -f -i tmp/Wallpapers -o "${targetWallpapers}" $extra_args || exit 1
     else
         yellow "Wallpapers.apk has no recognizable inspiration-AOD gate; keeping its original logic"
@@ -2267,6 +2272,34 @@ else
         cp -rf build/baserom/images/my_product/product_overlay/framework/* build/portrom/images/my_product/product_overlay/framework/
     fi
  fi
+
+# OSee (OcrScanner) takes its JPEG sizes from the logical back camera but has
+# CameraX bind camera 0 with that exact size and no fallback. Where camera 0
+# is not the logical camera (SM8350: id 5 lists 4096x3072, id 0 does not),
+# every bind fails with "No available output size" and the preview is black.
+# Allow the closest size instead. ColorOS refuses re-signed "oplus named"
+# apps, and the del-app copy installs to /data where the APK is fully
+# verified, so ship it as a system app in my_stock/app with the stock signing
+# block, like SystemUI.
+osee_apk=$(find build/portrom/images/my_stock/del-app/OcrScanner -maxdepth 1 -type f -name "OcrScanner.apk" -print -quit 2>/dev/null)
+if [[ -f "${osee_apk}" ]] && \
+   unzip -p "${osee_apk}" 'classes*.dex' 2>/dev/null | grep -aqF '[createCaptureResolutionSelector] target='; then
+    blue "Fixing OSee camera preview (capture size fallback)"
+    rm -rf tmp/OcrScanner tmp/OcrScanner.*.apk
+    cp -p -- "${osee_apk}" tmp/OcrScanner.stock.apk || exit 1
+    java -jar bin/apktool/APKEditor.jar d -f -i tmp/OcrScanner.stock.apk -o tmp/OcrScanner $extra_args || exit 1
+    if python3 bin/patch_osee_capture_fallback.py tmp/OcrScanner; then
+        java -jar bin/apktool/APKEditor.jar b -f -i tmp/OcrScanner -o tmp/OcrScanner.apkeditor.apk $extra_args || exit 1
+        python3 bin/apk_swap_dex.py tmp/OcrScanner.stock.apk tmp/OcrScanner.apkeditor.apk tmp/OcrScanner.unaligned.apk || exit 1
+        mkdir -p build/portrom/images/my_stock/app/OcrScanner
+        otatools/bin/zipalign -f -p 4 tmp/OcrScanner.unaligned.apk build/portrom/images/my_stock/app/OcrScanner/OcrScanner.apk || exit 1
+        python3 bin/apk_copy_sigblock.py tmp/OcrScanner.stock.apk build/portrom/images/my_stock/app/OcrScanner/OcrScanner.apk || error "Failed to restore OcrScanner signing block"
+        rm -rf "$(dirname "${osee_apk}")"
+    else
+        yellow "OSee capture selector not found; keeping the stock OcrScanner"
+    fi
+    rm -rf tmp/OcrScanner tmp/OcrScanner.*.apk
+fi
 
 if [[ ${base_device_family} == "OPSM8250" ]]; then
   camera_optimize_file=$(find build/portrom/images/ -type f -name "sys_camera_optimize_config.xml")
