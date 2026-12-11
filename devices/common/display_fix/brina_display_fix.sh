@@ -37,3 +37,14 @@ settings put secure oplus_customize_color_mode 0
 [ -w /proc/touchpanel/game_switch_enable ] && echo 1 > /proc/touchpanel/game_switch_enable
 
 setprop sys.brina.display_fix applied
+
+# ColorOS's RefreshRate service rewrites peak_refresh_rate to 120 later on
+# (keyguard window votes, "COURSE[;keyguardShown]"), long after the loop above
+# has finished. Keep pinning it: one settings read every 10 s.
+while true; do
+    sleep 10
+    case "$(settings get system peak_refresh_rate)" in
+        60*) ;;
+        *) settings put system peak_refresh_rate 60.0 ;;
+    esac
+done

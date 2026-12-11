@@ -1000,6 +1000,27 @@ elif [[ -f $targetOplusService ]];then
     java -jar bin/apktool/APKEditor.jar d -f -i $targetOplusService -o tmp/OplusService
     targetSmali=$(find tmp -type f -name "OplusBgSceneManager.smali")
     python3 bin/patchmethod.py $targetSmali "-isGmsRestricted"
+    if [[ $regionmark == "CN" ]];then
+        # CN notification delay: OplusAppStartupManager.isAllowStartFromService
+        # refuses service starts/binds coming from GMS while google_restric_info
+        # is on (and when the GCM bind-service restrict switch is on). FCM has to
+        # bind the receiving app's messaging service, so pushes wait until the app
+        # wakes up by itself. Both checks return java.lang.Boolean, not Z.
+        targetSmali=$(find tmp/OplusService -type f -name 'OplusAppStartupManager$OplusStartupStrategy.smali' | head -1)
+        if [[ -f "$targetSmali" ]];then
+            python3 - "$targetSmali" <<'PYEOF'
+import re, sys
+p = sys.argv[1]; s = open(p).read()
+for name, sig in (("isGoogleRestricInfoOn", r"\(I\)"), ("isGcmBindServiceRestrictSwitchOn", r"\(\)")):
+    pat = r"(\.method private " + name + sig + r"Ljava/lang/Boolean;\n).*?(\.end method)"
+    s, n = re.subn(pat, lambda m: m.group(1) + "    .locals 1\n    sget-object v0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;\n    return-object v0\n" + m.group(2), s, flags=re.S)
+    print(f"{name}: {'patched' if n else 'NOT FOUND'}")
+open(p, "w").write(s)
+PYEOF
+        else
+            yellow "OplusAppStartupManager\$OplusStartupStrategy.smali not found, CN GMS push restriction left in place"
+        fi
+    fi
     java -jar bin/apktool/APKEditor.jar b -f -i tmp/OplusService -o build/${app_patch_folder}/patched/oplus-services.jar
     cp -rfv build/${app_patch_folder}/patched/oplus-services.jar $targetOplusService
 
@@ -3089,6 +3110,171 @@ fi
 # ── Feather Engine: smoothness & performance tuning (SM8250 / SM8350) ────────
 source devices/common/feather/feather.sh
 apply_feather_engine "${base_device_family}" "${base_product_device}" "${base_product_model}"
+
+# -- Hotspot 5 GHz on HIDL Wi-Fi HAL <= 1.4 vendors (CN and global) ------------
+# getUsableChannels() only exists from android.hardware.wifi@1.5. The port's
+# WifiResCommon overlays turn on config_wifiSoftApDynamicCountryCodeUpdateSupported,
+# which makes the framework build the SoftAP channel list from it: on a 1.4 HAL
+# SupportedChannelListIn5g is empty. ColorOS's own check
+# (OplusSoftapP2pBandControl.canUseSoftap5GBand -> WifiManager.getAllowedChannels
+# for SAP) fails the same way, so OplusWifiManager.isSoftap5GSupported() is false
+# and Settings hides the 5 GHz band. Base OOS14 leaves the overlay flag off.
+wifi_vintf=$(grep -rl "<name>android.hardware.wifi</name>" build/portrom/images/vendor/etc/vintf 2>/dev/null | head -1)
+if [[ -n ${wifi_vintf} ]] && grep -A3 "<name>android.hardware.wifi</name>" ${wifi_vintf} | grep -qE "<version>1\.[0-4]</version>";then
+    blue "Wi-Fi HAL $(grep -A3 '<name>android.hardware.wifi</name>' ${wifi_vintf} | grep -oE '1\.[0-9]') (no getUsableChannels): fixing hotspot 5 GHz"
+    for wifi_ov in build/portrom/images/product/overlay/WifiResCommon_Sys.apk build/portrom/images/product/overlay/WifiResCommonMainline_Sys.apk;do
+        [[ -f ${wifi_ov} ]] || continue
+        cp -f ${wifi_ov} tmp/$(basename ${wifi_ov}).stock
+        # Also keep ACS off DFS channels: the overlay allows them, hostapd then
+        # picks e.g. ch52 and sits in a silent 60 s radar CAC, and many clients
+        # won't join a DFS-channel AP at all, so 5 GHz looks broken.
+        if python3 bin/arsc_set_bool.py ${wifi_ov} config_wifiSoftApDynamicCountryCodeUpdateSupported false && \
+           python3 bin/arsc_set_bool.py ${wifi_ov} config_wifiSoftapAcsIncludeDfs false;then
+            python3 bin/apk_copy_sigblock.py tmp/$(basename ${wifi_ov}).stock ${wifi_ov} || error "Failed to restore $(basename ${wifi_ov}) signing block"
+        else
+            cp -f tmp/$(basename ${wifi_ov}).stock ${wifi_ov}
+        fi
+        rm -f tmp/$(basename ${wifi_ov}).stock
+    done
+    targetOplusWifiService=$(find build/portrom/images/system_ext/framework -maxdepth 1 -name "oplus-wifi-service.jar" | head -1)
+    if [[ -f ${targetOplusWifiService} ]];then
+        rm -rf tmp/OplusWifiService
+        java -jar bin/apktool/APKEditor.jar d -f -i ${targetOplusWifiService} -o tmp/OplusWifiService >/dev/null
+        targetSmali=$(find tmp/OplusWifiService -type f -name "OplusSoftapP2pBandControl.smali" | head -1)
+        if [[ -f ${targetSmali} ]];then
+            # Return true AND set oplus.softap.band like the stock method does when
+            # 5 GHz is allowed: a bare "return true" shows the 5 GHz option in
+            # Settings but the hotspot still comes up on 2.4 GHz.
+            python3 - "${targetSmali}" <<'PYEOF'
+import re, sys
+p = sys.argv[1]; s = open(p).read()
+body = """.method public final canUseSoftap5GBand()Z
+    .locals 2
+    const-string v0, "oplus.softap.band"
+    const-string v1, "5Gband1orband4"
+    invoke-static {v0, v1}, Landroid/os/SystemProperties;->set(Ljava/lang/String;Ljava/lang/String;)V
+    const/4 v0, 0x1
+    return v0
+.end method"""
+s, n = re.subn(r"\.method public final canUseSoftap5GBand\(\)Z.*?\.end method", lambda m: body, s, flags=re.S)
+if n != 1: sys.exit("canUseSoftap5GBand not found")
+open(p, "w").write(s)
+PYEOF
+            java -jar bin/apktool/APKEditor.jar b -f -i tmp/OplusWifiService -o tmp/oplus-wifi-service.jar >/dev/null \
+                && cp -f tmp/oplus-wifi-service.jar ${targetOplusWifiService} \
+                && rm -f build/portrom/images/system_ext/framework/oat/*/oplus-wifi-service.{odex,vdex}* \
+                && green "oplus-wifi-service: canUseSoftap5GBand -> true (oplus.softap.band=5Gband1orband4)"
+        else
+            yellow "OplusSoftapP2pBandControl.smali not found, Settings may still hide hotspot 5 GHz"
+        fi
+        rm -rf tmp/OplusWifiService tmp/oplus-wifi-service.jar
+    fi
+    unset wifi_ov targetOplusWifiService
+fi
+unset wifi_vintf
+
+# -- ColorOS 17 CN on HIDL-era vendors (OnePlus 9 Pro etc.) -------------------
+# Global COS17 gets different patches; these were found on PYB110 17.0.2.301 CN.
+if [[ "${port_oplusrom_version%%.*}" == "17" ]] && [[ $regionmark == "CN" ]];then
+    # Battery: the port's my_product power_profile is the donor's (9000 mAh),
+    # and it overrides odm, so Settings showed 9000 instead of the base 4500.
+    # Use the base device's odm power_profile everywhere my_product has one.
+    if [[ -f build/portrom/images/odm/etc/power_profile/power_profile.xml ]];then
+        for pp in build/portrom/images/my_product/etc/power_profile/power_profile.xml \
+                  build/portrom/images/my_product/cust/CN/etc/power_profile/power_profile.xml;do
+            [[ -f $pp ]] && cp -f build/portrom/images/odm/etc/power_profile/power_profile.xml $pp
+        done
+        blue "COS17 CN: power_profile battery.capacity from odm ($(grep -o 'battery.capacity">[0-9]*' build/portrom/images/odm/etc/power_profile/power_profile.xml | grep -o '[0-9]*$') mAh)"
+    fi
+
+    # Location: COS17's com.qualcomm.location only talks to the AIDL
+    # vendor.qti.gnss.ILocAidlGnss. A vendor with only the HIDL GNSS HAL
+    # (android.hardware.gnss@2.1-service-qti) makes it crash-loop with
+    # "gnssService is null!", and every death of its IzatService binder throws
+    # DeadObjectException inside system_server's IZatManager (unguarded) ->
+    # FATAL EXCEPTION IN SYSTEM PROCESS -> soft reboot. The base ROM's app
+    # still has the HIDL paths. It gets the port's platform signing block:
+    # with the base key, INTERACT_ACROSS_USERS_FULL is denied and it crashes.
+    loc_app=system_ext/priv-app/com.qualcomm.location
+    loc_xml=system_ext/etc/permissions/privapp-permissions-com.qualcomm.location.xml
+    if ls build/portrom/images/vendor/etc/init/android.hardware.gnss@*-service-qti.rc >/dev/null 2>&1 \
+        && [[ -f build/baserom/images/${loc_app}/com.qualcomm.location.apk ]] \
+        && [[ -f build/portrom/images/${loc_app}/com.qualcomm.location.apk ]];then
+        blue "COS17 CN: HIDL GNSS vendor, using the base ROM com.qualcomm.location"
+        cp -f build/portrom/images/${loc_app}/com.qualcomm.location.apk tmp/com.qualcomm.location.port.apk
+        cp -f build/baserom/images/${loc_app}/com.qualcomm.location.apk build/portrom/images/${loc_app}/com.qualcomm.location.apk
+        python3 bin/apk_copy_sigblock.py --replace tmp/com.qualcomm.location.port.apk build/portrom/images/${loc_app}/com.qualcomm.location.apk \
+            || error "Failed to give com.qualcomm.location the port signing block"
+        rm -rf build/portrom/images/${loc_app}/oat tmp/com.qualcomm.location.port.apk
+        [[ -f build/baserom/images/${loc_xml} ]] && cp -f build/baserom/images/${loc_xml} build/portrom/images/${loc_xml}
+    fi
+    unset loc_app loc_xml pp
+
+    # Debloat: China-only stores, payment, carrier, caller-ID, content and
+    # voice-assistant apps. Exact directory names only (no wildcard matching),
+    # and nothing the framework, Settings, launcher search or theme store needs.
+    cn_debloat=(
+        # del-app (user-removable preloads)
+        BaiduInput_U_Product_Del SogouInput_U_Product_Del heytapbook FinShellWallet
+        Gamecenter KeKeUserCenterMember OPPOStore OPCommunity OplusQuickGame
+        SoftsimRedteaRoaming BrowserVideo
+        # app
+        ADS Instant InstantService CardService KeKePay TasWallet Pictorial OHome CarLink
+        # priv-app
+        KeKeMarket HeyTapSpeechAssist CTAutoRegist NumberRecognition KeKeUserCenter OCar
+    )
+    for cn_app in "${cn_debloat[@]}";do
+        for cn_dir in build/portrom/images/{my_stock,my_product,my_heytap,my_bigball,product}/{del-app,app,priv-app}/${cn_app};do
+            [[ -d $cn_dir ]] && { yellow "COS17 CN debloat: ${cn_dir#build/portrom/images/}"; rm -rf "$cn_dir"; }
+        done
+    done
+    unset cn_debloat cn_app cn_dir
+
+    # GMS: CN ships GmsCore + GSF, but com.android.vending is the
+    # GooglePlayServicesUpdater stub (no launcher activity, so no Play Store).
+    # Put in the global COS17 Phonesky plus GooglePartnerSetup / GoogleRestore.
+    # The CN privapp-permissions-google-product.xml already allowlists all
+    # three. The APKs are not in git (Phonesky is over GitHub's 100 MB limit):
+    # drop them in devices/common/gms_cos17cn/<Name>/<Name>.apk, taken from a
+    # global COS17 my_product/priv-app.
+    gms_src=devices/common/gms_cos17cn
+    if [[ -f ${gms_src}/Phonesky/Phonesky.apk ]];then
+        blue "COS17 CN: adding Play Store (Phonesky), GooglePartnerSetup, GoogleRestore"
+        rm -rf build/portrom/images/{my_product,product}/priv-app/GooglePlayServicesUpdater
+        for gms_app in Phonesky GooglePartnerSetup GoogleRestore;do
+            [[ -f ${gms_src}/${gms_app}/${gms_app}.apk ]] || continue
+            rm -rf build/portrom/images/my_product/priv-app/${gms_app}
+            mkdir -p build/portrom/images/my_product/priv-app/${gms_app}
+            cp -f ${gms_src}/${gms_app}/${gms_app}.apk build/portrom/images/my_product/priv-app/${gms_app}/
+        done
+        unset gms_app
+    else
+        yellow "COS17 CN: ${gms_src}/Phonesky/Phonesky.apk missing, Play Store stays the CN updater stub"
+    fi
+
+    # Circle to Search: CN has none of it. Needs the Google app (global
+    # GoogleVelvet_CTS, 331 MB, same gitignored folder), the
+    # OplusAiConfigOverlayCircleToSearch static overlay (sets
+    # config_defaultContextualSearchPackageName, else system_server never
+    # starts contextual_search), the CONTEXTUAL_SEARCH features and the oplus
+    # navbar-hidden gesture features. The CN allowlists already cover the
+    # Google app's privileged permissions. Only the CircleToSearch overlay:
+    # OplusAiConfigOverlayCommon points other AI features at Google services.
+    if [[ -f ${gms_src}/GoogleVelvet_CTS/GoogleVelvet_CTS.apk ]] && [[ -d ${gms_src}/cts ]];then
+        blue "COS17 CN: adding Circle to Search (Google app + contextual search overlay/features)"
+        rm -rf build/portrom/images/my_product/priv-app/GoogleVelvet_CTS
+        mkdir -p build/portrom/images/my_product/priv-app/GoogleVelvet_CTS build/portrom/images/product/overlay \
+                 build/portrom/images/my_product/etc/permissions build/portrom/images/my_product/etc/extension
+        cp -f ${gms_src}/GoogleVelvet_CTS/GoogleVelvet_CTS.apk build/portrom/images/my_product/priv-app/GoogleVelvet_CTS/
+        cp -f ${gms_src}/cts/OplusAiConfigOverlayCircleToSearch.apk build/portrom/images/product/overlay/
+        cp -f ${gms_src}/cts/feature_contextualsearch.xml ${gms_src}/cts/permission_contextualsearch.xml \
+              build/portrom/images/my_product/etc/permissions/
+        cp -f ${gms_src}/cts/feature_contextualsearch_navbarhidden*.xml build/portrom/images/my_product/etc/extension/
+    else
+        yellow "COS17 CN: ${gms_src}/GoogleVelvet_CTS or ${gms_src}/cts missing, no Circle to Search"
+    fi
+    unset gms_src
+fi
 
 # -- display_fix (bin/port_config): replacement LCD panels ---------------------
 # Third-party LCDs report themselves as the stock AMOLED but only scan out at
