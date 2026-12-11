@@ -13,7 +13,12 @@ same state every APKEditor-patched app in the port is in) keeps the platform
 signature. Run this AFTER zipalign: zipalign rewrites the zip and would drop
 the block again.
 
-usage: apk_copy_sigblock.py STOCK.apk APK  (APK is modified in place)
+usage: apk_copy_sigblock.py [--replace] STOCK.apk APK  (APK is modified in place)
+
+--replace drops APK's own signing block first. Used to give an APK taken from
+the base ROM the port's platform certificate: otherwise signature permissions
+(INTERACT_ACROSS_USERS_FULL, ...) are denied because the base ROM's platform
+key is not the port's.
 """
 import struct, sys
 
@@ -41,14 +46,23 @@ def sigblock(data):
     return data[start:cd_off]
 
 
-stock_path, apk_path = sys.argv[1:3]
+args = sys.argv[1:]
+replace = "--replace" in args
+stock_path, apk_path = [a for a in args if a != "--replace"][:2]
 stock = open(stock_path, "rb").read()
 apk = open(apk_path, "rb").read()
 block = sigblock(stock)
 if block is None:
     sys.exit(f"{stock_path} has no APK Signing Block (v1-only?), nothing to copy")
-if sigblock(apk) is not None:
-    sys.exit(f"{apk_path} already has an APK Signing Block")
+old = sigblock(apk)
+if old is not None:
+    if not replace:
+        sys.exit(f"{apk_path} already has an APK Signing Block")
+    e, cd_size, cd_off = eocd(apk)
+    start = cd_off - len(old)
+    apk = bytearray(apk[:start] + apk[cd_off:])
+    struct.pack_into("<I", apk, e - len(old) + 16, start)
+    apk = bytes(apk)
 e, cd_size, cd_off = eocd(apk)
 if cd_off + cd_size != e:
     sys.exit("central directory is not directly before EOCD")
