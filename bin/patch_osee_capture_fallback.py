@@ -45,7 +45,14 @@ def patch_method(lines: list[str]) -> int:
             back -= 1
         const = CONST_RE.match(lines[back]) if back >= 0 else None
         if const and const.group("reg") == reg:
-            lines[back] = f"{const.group('indent')}const/4 {reg}, 0x1\n"
+            # R8 reuses this register after the call (e.g. 0 is also the
+            # merged CameraX builder type for ImageAnalysis), so only the
+            # constructor may see 1: set it just before, put 0 back after.
+            # Rewriting the const in place makes OSee build ImageAnalysis
+            # with the ImageCapture builder and crash in onCreate with
+            # "Invalid target class configuration".
+            indent = const.group("indent")
+            lines[index] = f"{indent}const/4 {reg}, 0x1\n{line.rstrip()}\n{indent}const/4 {reg}, 0x0\n"
             patched += 1
     return patched
 
