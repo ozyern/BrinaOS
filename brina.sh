@@ -2322,6 +2322,34 @@ if [[ -f "${osee_apk}" ]] && \
     rm -rf tmp/OcrScanner tmp/OcrScanner.*.apk
 fi
 
+# Touch to share (O+ Connect / OPSynergy) only shows up when
+# SecretKeyManager.isSecretKeySupport() gets the NFC tag AES key from the
+# CryptoEng TA. Older base vendors (OOS14 SM8350) answer 10023 with no key,
+# so the Settings entry is hidden ("TouchShare condition not met: Missing
+# secret key"). The tag encryptor/decryptor already pass data through
+# unencrypted when the key is null, so only the gate needs to go. Same
+# dex-swap + stock signing block as OSee (re-signed oplus apps are refused).
+synergy_apk=$(find build/portrom/images -path "*/priv-app/OPSynergy/OPSynergy.apk" -print -quit 2>/dev/null)
+if [[ -f "${synergy_apk}" ]] && \
+   unzip -p "${synergy_apk}" 'classes*.dex' 2>/dev/null | grep -aqF 'isSecretKeySupport not support, resultCode='; then
+    blue "Enabling Touch to share without the CryptoEng NFC key"
+    rm -rf tmp/OPSynergy tmp/OPSynergy.*.apk
+    cp -p -- "${synergy_apk}" tmp/OPSynergy.stock.apk || exit 1
+    java -jar bin/apktool/APKEditor.jar d -f -i tmp/OPSynergy.stock.apk -o tmp/OPSynergy $extra_args || exit 1
+    synergy_smali=$(find tmp/OPSynergy -path "*/com/oplus/interconnect/nfc/data/protocol/security/SecretKeyManager.smali" -print -quit)
+    if [[ -f "${synergy_smali}" ]] && python3 bin/patchmethod_v2.py "${synergy_smali}" isSecretKeySupport -return true; then
+        java -jar bin/apktool/APKEditor.jar b -f -i tmp/OPSynergy -o tmp/OPSynergy.apkeditor.apk $extra_args || exit 1
+        python3 bin/apk_swap_dex.py tmp/OPSynergy.stock.apk tmp/OPSynergy.apkeditor.apk tmp/OPSynergy.unaligned.apk || exit 1
+        otatools/bin/zipalign -f -p 4 tmp/OPSynergy.unaligned.apk "${synergy_apk}" || exit 1
+        python3 bin/apk_copy_sigblock.py tmp/OPSynergy.stock.apk "${synergy_apk}" || error "Failed to restore OPSynergy signing block"
+        # prebuilt oat/vdex was compiled from the stock dex
+        rm -rf "$(dirname "${synergy_apk}")/oat"
+    else
+        yellow "OPSynergy SecretKeyManager not found; Touch to share stays hidden"
+    fi
+    rm -rf tmp/OPSynergy tmp/OPSynergy.*.apk
+fi
+
 if [[ ${base_device_family} == "OPSM8250" ]]; then
   camera_optimize_file=$(find build/portrom/images/ -type f -name "sys_camera_optimize_config.xml")
   # Fix wechat /alipay scan crash issue
