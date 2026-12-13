@@ -552,6 +552,17 @@ else
     portIsColorOS=true
 fi
 
+# OPPO Find X9 Ultra port ROM, CN (PMA120) or global (CPH2841). Only this port
+# gets the OnePlus red 1 clock: OnePlus ports have it natively, and nothing
+# else has been tested with it. Read before any prop is rewritten to the base's.
+portIsFindX9Ultra=false
+if [[ "$port_brand" == "oppo" ]] && \
+   { grep -rqsE --include="*.prop" --exclude-dir="odm" "^ro.vendor.oplus.market.name=.*Find X9 Ultra" build/portrom/images/ || \
+     grep -qsE "^ro.product.(vendor.)?model=(CPH2841|PMA120)$" build/portrom/images/my_manifest/build.prop; }; then
+    portIsFindX9Ultra=true
+    green "PORTROM is an OPPO Find X9 Ultra build: the OnePlus red 1 clock will be enabled"
+fi
+
 
 if grep -q "ro.build.ab_update=true" build/portrom/images/vendor/build.prop;  then
     is_ab_device=true
@@ -1523,8 +1534,14 @@ elif [[ -f "$targetSystemUI" ]]; then
         targetSmali=$(find tmp -type f -name "FeatureOption.smali")
         python3 bin/patchmethod_v2.py $targetSmali isSupportMyDevice
     fi
+    if [[ $portIsFindX9Ultra == true ]];then
+        # The status bar / shade clock only listens for oneplus_red_one_enable
+        # on the OnePlus flavor. Open just that listener, not the flavor.
+        blue "Enabling the OnePlus red 1 in the SystemUI clock"
+        python3 bin/patch_red_one.py systemui tmp/SystemUI || yellow "SystemUI red 1 gate not found; the status bar clock stays white"
+    fi
     # tmp workaround
-    for style_xml_file in $(find tmp/SystemUI -name "styles.xml");do 
+    for style_xml_file in $(find tmp/SystemUI -name "styles.xml");do
         sed -i "s/style\/null/7f1403f6/g" $style_xml_file
     done
     java -jar bin/apktool/APKEditor.jar b -f -i tmp/SystemUI -o tmp/SystemUI.apkeditor.apk $extra_args
@@ -1570,23 +1587,123 @@ fi
 
 # Wallpapers contains a second copy of the ColorOS 16.1 workshop-AOD gate.
 # Patch it only when the marker is present so older builds remain untouched.
+# On a Find X9 Ultra port it also gets the OnePlus red 1 entry unhidden.
 targetWallpapers=$(find build/portrom/images/ -type f -name "Wallpapers.apk" -print -quit)
+wallpapersAodGate=false
+wallpapersRedOne=false
 if [[ -f "${targetWallpapers}" ]] && [[ ${port_android_version:-0} -ge 16 ]] && \
    grep -aFq 'oplus_keyguard_workshop_aod_support' "${targetWallpapers}"; then
+    wallpapersAodGate=true
+fi
+if [[ -f "${targetWallpapers}" ]] && [[ $portIsFindX9Ultra == true ]] && \
+   unzip -p "${targetWallpapers}" 'classes*.dex' 2>/dev/null | grep -aqF 'oplus_red_one'; then
+    wallpapersRedOne=true
+fi
+if [[ $wallpapersAodGate == true || $wallpapersRedOne == true ]]; then
     cp -p -- "${targetWallpapers}" "tmp/$(basename "${targetWallpapers}").bak" || exit 1
     java -jar bin/apktool/APKEditor.jar d -f -i "${targetWallpapers}" -o tmp/Wallpapers $extra_args || exit 1
-    # The gate moves between builds (16.1: rely/utils/m$z.smali, COS17:
-    # rely/utils/AppFeatureUtil$isSupportInspirationAod$2.smali), so find it
-    # by its marker. Unpatched, Wallpapers & style hides the Flux (Seamless)
-    # themes even though AOD itself offers Seamless.
-    mapfile -t targetWallpapersGateSmali < <(grep -rlF 'oplus_keyguard_workshop_aod_support' tmp/Wallpapers --include='*.smali')
-    if (( ${#targetWallpapersGateSmali[@]} > 0 )); then
-        for gateSmali in "${targetWallpapersGateSmali[@]}"; do
-            python3 bin/patch_inspiration_aod_gate.py "${gateSmali}" || exit 1
-        done
+    wallpapersPatched=false
+    if [[ $wallpapersAodGate == true ]]; then
+        # The gate moves between builds (16.1: rely/utils/m$z.smali, COS17:
+        # rely/utils/AppFeatureUtil$isSupportInspirationAod$2.smali), so find it
+        # by its marker. Unpatched, Wallpapers & style hides the Flux (Seamless)
+        # themes even though AOD itself offers Seamless.
+        mapfile -t targetWallpapersGateSmali < <(grep -rlF 'oplus_keyguard_workshop_aod_support' tmp/Wallpapers --include='*.smali')
+        if (( ${#targetWallpapersGateSmali[@]} > 0 )); then
+            for gateSmali in "${targetWallpapersGateSmali[@]}"; do
+                python3 bin/patch_inspiration_aod_gate.py "${gateSmali}" || exit 1
+            done
+            wallpapersPatched=true
+        else
+            yellow "Wallpapers.apk has no recognizable inspiration-AOD gate; keeping its original logic"
+        fi
+    fi
+    if [[ $wallpapersRedOne == true ]]; then
+        # Wallpapers & style > "OnePlus red 1" is the switch for
+        # Settings.System oneplus_red_one_enable; it is listed only on OnePlus.
+        blue "Showing the OnePlus red 1 switch in Wallpapers & style"
+        if python3 bin/patch_red_one.py wallpapers tmp/Wallpapers; then
+            wallpapersPatched=true
+        else
+            yellow "Wallpapers red 1 gate not found; the red 1 switch stays hidden"
+        fi
+    fi
+    if [[ $wallpapersPatched == true ]]; then
         java -jar bin/apktool/APKEditor.jar b -f -i tmp/Wallpapers -o "${targetWallpapers}" $extra_args || exit 1
+    fi
+fi
+
+# OnePlus red 1 on the lockscreen clocks (KeyguardPersonalityClocks) and the
+# AOD clock (VariUIEngine), Find X9 Ultra ports only. Both apps already ship
+# the red 1 and read oneplus_red_one_enable, but only when the brand is
+# OnePlus. Same dex swap + stock signing block as OSee: ColorOS refuses
+# re-signed oplus apps.
+if [[ $portIsFindX9Ultra == true ]]; then
+    for redOneEntry in "KeyguardPersonalityClocks:clocks" "VariUIEngine:aod"; do
+        redOneApp=${redOneEntry%%:*}
+        redOneMode=${redOneEntry##*:}
+        redOneApk=$(find build/portrom/images -type f -path "*/${redOneApp}/${redOneApp}.apk" -print -quit 2>/dev/null)
+        if [[ ! -f "${redOneApk}" ]] || \
+           ! unzip -p "${redOneApk}" 'classes*.dex' 2>/dev/null | grep -aqF 'oneplus_red_one_enable'; then
+            yellow "${redOneApp}.apk has no red 1 support; skipping"
+            continue
+        fi
+        blue "Enabling the OnePlus red 1 in ${redOneApp}"
+        rm -rf "tmp/${redOneApp}" tmp/${redOneApp}.*.apk
+        cp -p -- "${redOneApk}" "tmp/${redOneApp}.stock.apk" || exit 1
+        java -jar bin/apktool/APKEditor.jar d -f -i "tmp/${redOneApp}.stock.apk" -o "tmp/${redOneApp}" $extra_args || exit 1
+        if python3 bin/patch_red_one.py "${redOneMode}" "tmp/${redOneApp}"; then
+            java -jar bin/apktool/APKEditor.jar b -f -i "tmp/${redOneApp}" -o "tmp/${redOneApp}.apkeditor.apk" $extra_args || exit 1
+            python3 bin/apk_swap_dex.py "tmp/${redOneApp}.stock.apk" "tmp/${redOneApp}.apkeditor.apk" "tmp/${redOneApp}.unaligned.apk" || exit 1
+            otatools/bin/zipalign -f -p 4 "tmp/${redOneApp}.unaligned.apk" "${redOneApk}" || exit 1
+            python3 bin/apk_copy_sigblock.py "tmp/${redOneApp}.stock.apk" "${redOneApk}" || error "Failed to restore ${redOneApp} signing block"
+            # prebuilt oat/vdex was compiled from the stock dex
+            rm -rf "$(dirname "${redOneApk}")/oat"
+        else
+            yellow "${redOneApp} red 1 gate not found; keeping the stock APK"
+        fi
+        rm -rf "tmp/${redOneApp}" tmp/${redOneApp}.*.apk
+    done
+fi
+
+# OnePlus 16 "Classic" live wallpapers (the 3 galaxy swirls) on Find X9 Ultra
+# ports, next to the X9 Ultra's own Lighthouse ones. The OPPO WallpaperChooser
+# already has the Pokemon{1,2,3}VideoWallpaper classes and turns each on when
+# its video exists; only its manifest leaves them out. Add the services,
+# taking just the rebuilt manifest into the stock APK (stock resources and dex,
+# stock signing block), ship the videos and stills, list them in
+# mix_wallpaper_config.json, and give the system picker thumbnails 3-5 through
+# a small extra overlay so the port's own overlay stays untouched.
+classicDir=devices/common/op16_classic_wallpapers
+if [[ $portIsFindX9Ultra == true ]] && [[ -d ${classicDir} ]]; then
+    classicChooser=$(find build/portrom/images -type f -path "*/WallpaperChooser/WallpaperChooser.apk" -print -quit 2>/dev/null)
+    classicLive=build/portrom/images/my_product/decouping_wallpaper/default/liveWallpaper
+    classicCommon=build/portrom/images/my_product/decouping_wallpaper/common
+    if [[ -f "${classicChooser}" ]] && \
+       unzip -p "${classicChooser}" 'classes*.dex' 2>/dev/null | grep -aqF 'service/video/op/Pokemon3VideoWallpaper'; then
+        blue "Adding the OnePlus 16 Classic live wallpapers"
+        rm -rf tmp/WallpaperChooser tmp/WallpaperChooser.*.apk
+        cp -p -- "${classicChooser}" tmp/WallpaperChooser.stock.apk || exit 1
+        java -jar bin/apktool/APKEditor.jar d -f -i tmp/WallpaperChooser.stock.apk -o tmp/WallpaperChooser $extra_args || exit 1
+        if python3 bin/add_classic_live_wallpapers.py manifest tmp/WallpaperChooser; then
+            java -jar bin/apktool/APKEditor.jar b -f -i tmp/WallpaperChooser -o tmp/WallpaperChooser.apkeditor.apk $extra_args || exit 1
+            python3 bin/apk_swap_manifest.py tmp/WallpaperChooser.stock.apk tmp/WallpaperChooser.apkeditor.apk tmp/WallpaperChooser.unaligned.apk || exit 1
+            otatools/bin/zipalign -f -p 4 tmp/WallpaperChooser.unaligned.apk "${classicChooser}" || exit 1
+            python3 bin/apk_copy_sigblock.py tmp/WallpaperChooser.stock.apk "${classicChooser}" || error "Failed to restore WallpaperChooser signing block"
+            rm -rf "$(dirname "${classicChooser}")/oat"
+            mkdir -p "${classicLive}" "${classicCommon}" build/portrom/images/my_product/overlay
+            cp -f "${classicDir}"/Pokemon_[123].mp4 "${classicLive}/" || exit 1
+            cp -f "${classicDir}"/op16_classic_[123].webp "${classicCommon}/" || exit 1
+            python3 bin/add_classic_live_wallpapers.py config "${classicLive}/mix_wallpaper_config.json" || exit 1
+            python3 bin/add_classic_live_wallpapers.py info build/portrom/images/my_product/decouping_wallpaper/wallpaper_info.xml || exit 1
+            cp -f "${classicDir}/BrinaClassicLiveWallpaperOverlay.apk" build/portrom/images/my_product/overlay/ || exit 1
+            green "OnePlus 16 Classic live wallpapers added"
+        else
+            yellow "WallpaperChooser manifest not recognised; skipping the Classic live wallpapers"
+        fi
+        rm -rf tmp/WallpaperChooser tmp/WallpaperChooser.*.apk
     else
-        yellow "Wallpapers.apk has no recognizable inspiration-AOD gate; keeping its original logic"
+        yellow "WallpaperChooser has no Pokemon wallpaper services; skipping the Classic live wallpapers"
     fi
 fi
 sparkle "🗑️  debloat era"
