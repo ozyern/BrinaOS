@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Set a <bool> resource in an APK's resources.arsc in place.
+"""Set a <bool> (or <integer>) resource in an APK's resources.arsc in place.
 
 apktool cannot round-trip some Android 16 overlays (flagged resources decode
 as "(F)"), so instead of rebuilding, flip the Res_value data of every entry of
@@ -7,12 +7,13 @@ type "bool" named NAME, in every configuration. The zip entry is rewritten
 stored (uncompressed, 4-byte aligned) like aapt does for resources.arsc; the
 APK Signing Block is dropped, put it back with apk_copy_sigblock.py.
 
-usage: arsc_set_bool.py APK NAME true|false
+usage: arsc_set_bool.py APK NAME true|false|int:N
 """
 import struct, sys, zipfile, shutil, os, tempfile
 
 RES_STRING_POOL, RES_TABLE_PACKAGE, RES_TABLE_TYPE = 0x0001, 0x0200, 0x0201
 TYPE_INT_BOOLEAN = 0x12
+TYPE_INT_DEC = 0x10
 
 
 def strings(buf, off):
@@ -38,7 +39,7 @@ def strings(buf, off):
     return out
 
 
-def patch(arsc, name, value):
+def patch(arsc, name, value, rtype="bool", dtype=TYPE_INT_BOOLEAN):
     buf = bytearray(arsc)
     _, hsize, _ = struct.unpack_from("<HHI", buf, 0)
     pos, hits = hsize, 0
@@ -54,7 +55,7 @@ def patch(arsc, name, value):
             p = pos + chsize
             while p < pos + csize:
                 t, th, ts = struct.unpack_from("<HHI", buf, p)
-                if t == RES_TABLE_TYPE and types[buf[p + 8] - 1] == "bool":
+                if t == RES_TABLE_TYPE and types[buf[p + 8] - 1] == rtype:
                     flags = buf[p + 9]
                     count, estart = struct.unpack_from("<II", buf, p + 12)
                     for i in range(count):
@@ -70,10 +71,10 @@ def patch(arsc, name, value):
                         e = p + estart + eo
                         esize, eflags = struct.unpack_from("<HH", buf, e)
                         if eflags & 0x08:     # compact: size=key, flags>>8=type, key field=data
-                            if esize == kidx and (eflags >> 8) == TYPE_INT_BOOLEAN:
+                            if esize == kidx and (eflags >> 8) == dtype:
                                 struct.pack_into("<I", buf, e + 4, value); hits += 1
                         elif not eflags & 0x01:
-                            if struct.unpack_from("<I", buf, e + 4)[0] == kidx and buf[e + esize + 3] == TYPE_INT_BOOLEAN:
+                            if struct.unpack_from("<I", buf, e + 4)[0] == kidx and buf[e + esize + 3] == dtype:
                                 struct.pack_into("<I", buf, e + esize + 4, value); hits += 1
                 p += ts
         pos += csize
@@ -81,11 +82,14 @@ def patch(arsc, name, value):
 
 
 apk, name, val = sys.argv[1], sys.argv[2], sys.argv[3]
-value = 0xFFFFFFFF if val == "true" else 0
+if val.startswith("int:"):
+    rtype, dtype, value = "integer", TYPE_INT_DEC, int(val[4:]) & 0xFFFFFFFF
+else:
+    rtype, dtype, value = "bool", TYPE_INT_BOOLEAN, 0xFFFFFFFF if val == "true" else 0
 with zipfile.ZipFile(apk) as z:
-    new, hits = patch(z.read("resources.arsc"), name, value)
+    new, hits = patch(z.read("resources.arsc"), name, value, rtype, dtype)
     if not hits:
-        sys.exit(f"{name}: no bool entry found in {apk}")
+        sys.exit(f"{name}: no {rtype} entry found in {apk}")
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(apk))); os.close(fd)
     with zipfile.ZipFile(tmp, "w") as out:
         for info in z.infolist():

@@ -30,3 +30,6 @@ devices/*/module_files/*/files/
 
 # Google APKs for COS17 CN builds (Phonesky > 100 MB, and not ours to redistribute)
 devices/common/gms_cos17cn/
+
+# Root manager preload (third-party APK, kept local)
+devices/common/prebuilt/BakaSU/
