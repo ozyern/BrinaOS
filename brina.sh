@@ -1331,7 +1331,20 @@ elif [[ $base_android_version -lt 15 ]];then
         java -jar bin/apktool/APKEditor.jar d -f -i $targetGallery -o tmp/Gallery $extra_args
         python3 bin/patchmethod_v2.py -d tmp/Gallery -k "const-string.*\"ro.product.first_api_level\"" -hook "     const/16 reg, 0x22" 
         java -jar bin/apktool/APKEditor.jar b -f -i tmp/Gallery -o build/${app_patch_folder}/patched/OppoGallery2.apk $extra_args
-        cp -rfv build/${app_patch_folder}/patched/OppoGallery2.apk $targetGallery 
+        # COS17: Photo Agent (AI retouch) is behind a device whitelist, so the
+        # editor never shows it on ported devices. See bin/patch_gallery_photo_agent.py.
+        if [[ "${port_oplusrom_version%%.*}" == "17" ]];then
+            python3 bin/patch_gallery_photo_agent.py build/${app_patch_folder}/patched/OppoGallery2.apk tmp/OppoGallery2.agent.apk
+            case $? in
+                0) otatools/bin/zipalign -f -p 4 tmp/OppoGallery2.agent.apk build/${app_patch_folder}/patched/OppoGallery2.apk \
+                       || error "Failed to align the Photo Agent Gallery"
+                   blue "Gallery: Photo Agent enabled" ;;
+                2) ;;
+                *) yellow "Gallery: Photo Agent check not found; the editor will not offer it" ;;
+            esac
+            rm -f tmp/OppoGallery2.agent.apk
+        fi
+        cp -rfv build/${app_patch_folder}/patched/OppoGallery2.apk $targetGallery
     fi
 fi
 
@@ -1504,6 +1517,43 @@ if [[ -f $targetOplusLauncher ]] && [[ $base_product_first_api_level -gt 34 ]];t
      java -jar bin/apktool/APKEditor.jar b -f -i tmp/OplusLauncher -o $targetOplusLauncher $extra_args
 fi
 
+# Circle to Search from the gesture bar (COS17 CN, when the COS17 CN block
+# below adds the Google app): the CN launcher keeps Circle to Search off
+# (!CN_VERSION), sends the long press to Breeno, and on a phone without a
+# taskbar only offers it with the gesture bar hidden. Its startAssistant route
+# also does nothing on CN. bin/patch_cn_circle_to_search.py opens the gates and
+# starts it through ContextualSearchManager, which needs
+# ACCESS_CONTEXTUAL_SEARCH (signature|privileged, allowlisted here).
+if [[ -f $targetOplusLauncher ]] && [[ "${port_oplusrom_version%%.*}" == "17" ]] && [[ $regionmark == "CN" ]] && \
+   [[ -f devices/common/gms_cos17cn/GoogleVelvet_CTS/GoogleVelvet_CTS.apk ]];then
+    blue "COS17 CN: Circle to Search from the gesture bar (OplusLauncher)"
+    rm -rf tmp/OplusLauncherCts
+    cp -f $targetOplusLauncher tmp/OplusLauncher.cts.stock.apk
+    java -jar bin/apktool/APKEditor.jar d -f -i tmp/OplusLauncher.cts.stock.apk -o tmp/OplusLauncherCts $extra_args
+    if python3 bin/patch_cn_circle_to_search.py tmp/OplusLauncherCts;then
+        java -jar bin/apktool/APKEditor.jar b -f -i tmp/OplusLauncherCts -o tmp/OplusLauncher.cts.apkeditor.apk $extra_args
+        # Stock resources (see SystemUI below), patched dex and manifest.
+        python3 bin/apk_swap_dex.py tmp/OplusLauncher.cts.stock.apk tmp/OplusLauncher.cts.apkeditor.apk tmp/OplusLauncher.cts.dex.apk && \
+        python3 bin/apk_swap_manifest.py tmp/OplusLauncher.cts.dex.apk tmp/OplusLauncher.cts.apkeditor.apk tmp/OplusLauncher.cts.unaligned.apk && \
+        otatools/bin/zipalign -f -p 4 tmp/OplusLauncher.cts.unaligned.apk $targetOplusLauncher && \
+        python3 bin/apk_copy_sigblock.py tmp/OplusLauncher.cts.stock.apk $targetOplusLauncher || error "Circle to Search: OplusLauncher rebuild failed"
+        rm -rf "$(dirname $targetOplusLauncher)/oat"
+        cat > build/portrom/images/system_ext/etc/permissions/privapp-permissions-brina-cts.xml <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+    <privapp-permissions package="com.android.launcher">
+        <permission name="android.permission.ACCESS_CONTEXTUAL_SEARCH" />
+    </privapp-permissions>
+</permissions>
+EOF
+        green "Circle to Search: OplusLauncher patched"
+    else
+        yellow "Circle to Search: OplusLauncher gates not found, long press on the gesture bar stays off"
+        cp -f tmp/OplusLauncher.cts.stock.apk $targetOplusLauncher
+    fi
+    rm -rf tmp/OplusLauncherCts tmp/OplusLauncher.cts.*.apk
+fi
+
 targetSystemUI=$(find build/portrom/images/ -name "SystemUI.apk")
 if [[ -f build/${app_patch_folder}/patched/SystemUI.apk ]]; then
         blue "Copying already processed SystemUI.apk"
@@ -1539,6 +1589,14 @@ elif [[ -f "$targetSystemUI" ]]; then
         # on the OnePlus flavor. Open just that listener, not the flavor.
         blue "Enabling the OnePlus red 1 in the SystemUI clock"
         python3 bin/patch_red_one.py systemui tmp/SystemUI || yellow "SystemUI red 1 gate not found; the status bar clock stays white"
+    fi
+    # COS17 CN with the Google apps (COS17 CN block below): AssistManager drops
+    # every startAssist on CN (isExpRegion), so the power key cannot reach
+    # Gemini. See bin/patch_cn_systemui_assist.py.
+    if [[ "${port_oplusrom_version%%.*}" == "17" ]] && [[ $regionmark == "CN" ]] && \
+       [[ -f devices/common/gms_cos17cn/core/app/GoogleGemini/GoogleGemini.apk ]];then
+        blue "COS17 CN: let SystemUI start the default assistant (power key -> Gemini)"
+        python3 bin/patch_cn_systemui_assist.py tmp/SystemUI || error "SystemUI assist gate not found"
     fi
     # tmp workaround
     for style_xml_file in $(find tmp/SystemUI -name "styles.xml");do
@@ -3347,7 +3405,12 @@ if [[ "${port_oplusrom_version%%.*}" == "17" ]] && [[ $regionmark == "CN" ]];the
         && [[ -f build/portrom/images/${loc_app}/com.qualcomm.location.apk ]];then
         blue "COS17 CN: HIDL GNSS vendor, using the base ROM com.qualcomm.location"
         cp -f build/portrom/images/${loc_app}/com.qualcomm.location.apk tmp/com.qualcomm.location.port.apk
-        cp -f build/baserom/images/${loc_app}/com.qualcomm.location.apk build/portrom/images/${loc_app}/com.qualcomm.location.apk
+        # The base app calls OnSubscriptionsChangedListener.getHandlerExecutor(),
+        # gone in Android 17: NoSuchMethodError crash loop, same soft reboots.
+        python3 bin/patch_qcom_location_subscription.py build/baserom/images/${loc_app}/com.qualcomm.location.apk \
+            tmp/com.qualcomm.location.unaligned.apk || error "Failed to patch com.qualcomm.location for Android 17"
+        otatools/bin/zipalign -f -p 4 tmp/com.qualcomm.location.unaligned.apk build/portrom/images/${loc_app}/com.qualcomm.location.apk
+        rm -f tmp/com.qualcomm.location.unaligned.apk
         python3 bin/apk_copy_sigblock.py --replace tmp/com.qualcomm.location.port.apk build/portrom/images/${loc_app}/com.qualcomm.location.apk \
             || error "Failed to give com.qualcomm.location the port signing block"
         rm -rf build/portrom/images/${loc_app}/oat tmp/com.qualcomm.location.port.apk
@@ -3418,7 +3481,83 @@ if [[ "${port_oplusrom_version%%.*}" == "17" ]] && [[ $regionmark == "CN" ]];the
     else
         yellow "COS17 CN: ${gms_src}/GoogleVelvet_CTS or ${gms_src}/cts missing, no Circle to Search"
     fi
-    unset gms_src
+
+    # Core Google apps, as on global COS17 (taken from a global my_product,
+    # same gitignored folder, under core/{app,priv-app}/<Name>/<Name>.apk):
+    # Speech Services, Gemini, Dialer, Contacts, Messages, ASI + Private
+    # Compute Services, Gboard, Calendar, Lens, Files, Location History.
+    # Gmail/Photos/YouTube/Maps/Chrome stay out: super has ~1.7 GB free.
+    # Only the APKs: the global oat/ is compiled against another framework.
+    #   core/overlay: GmsConfigOverlayGSA (Google app as default assistant),
+    #     GmsConfigOverlayASI_Features, GmsConfigOverlayComms (Google Dialer /
+    #     Messages / Contacts as defaults; replaces OplusConfigOverlayComms,
+    #     which only sets the default dialer and SMS app at the same priority).
+    #   core/permissions: the Dialer's privapp allowlist (enforced); the CN
+    #     google-product allowlist and default-permissions cover the rest.
+    if [[ -d ${gms_src}/core ]];then
+        blue "COS17 CN: adding the core Google apps"
+        for gapp_dir in ${gms_src}/core/app/* ${gms_src}/core/priv-app/*;do
+            gapp=$(basename ${gapp_dir}); gpart=$(basename $(dirname ${gapp_dir}))
+            [[ -f ${gapp_dir}/${gapp}.apk ]] || continue
+            rm -rf build/portrom/images/{my_product,my_stock,my_heytap,my_bigball,product}/{app,priv-app,del-app}/${gapp}
+            mkdir -p build/portrom/images/my_product/${gpart}/${gapp}
+            cp -f ${gapp_dir}/${gapp}.apk build/portrom/images/my_product/${gpart}/${gapp}/
+            echo "  my_product/${gpart}/${gapp}"
+        done
+        mkdir -p build/portrom/images/product/overlay build/portrom/images/my_product/etc/permissions
+        cp -f ${gms_src}/core/overlay/*.apk build/portrom/images/product/overlay/ 2>/dev/null
+        [[ -f ${gms_src}/core/overlay/GmsConfigOverlayComms.apk ]] && \
+            rm -f build/portrom/images/{product,my_product,system_ext}/overlay/OplusConfigOverlayComms.apk
+        cp -f ${gms_src}/core/permissions/*.xml build/portrom/images/my_product/etc/permissions/ 2>/dev/null
+        unset gapp_dir gapp gpart
+
+        # Power key hold -> Gemini: with oplus.software.speech_assist_for_breeno
+        # PhoneWindowManagerExtImpl sends it to Breeno (absent); without it,
+        # to the Google assistant (needs the GSA overlay above and Speech
+        # Services as the recognizer, or no voice interaction service binds).
+        if [[ -f ${gms_src}/core/app/GoogleGemini/GoogleGemini.apk ]];then
+            for feat_xml in $(grep -rl 'oplus.software.speech_assist_for_breeno' build/portrom/images/my_*/etc build/portrom/images/{odm,product,system_ext}/etc 2>/dev/null);do
+                sed -i '/oplus.software.speech_assist_for_breeno/d' ${feat_xml}
+                blue "Power key: dropped speech_assist_for_breeno from ${feat_xml#build/portrom/images/}"
+            done
+            unset feat_xml
+        fi
+    else
+        yellow "COS17 CN: ${gms_src}/core missing, no Google Dialer, Gemini or other core Google apps"
+    fi
+
+    # Settings > Google > "Google Mobile Services" (System customize_control_cn_gms)
+    # starts off on CN: SettingsProvider seeds it from
+    # integer/oplus_customize_control_cn_gms_defalut = 0 on first boot.
+    sp_apk=build/portrom/images/system_ext/priv-app/SettingsProvider/SettingsProvider.apk
+    if [[ -f ${sp_apk} ]];then
+        cp -f ${sp_apk} tmp/SettingsProvider.stock.apk
+        if python3 bin/arsc_set_bool.py ${sp_apk} oplus_customize_control_cn_gms_defalut int:1;then
+            python3 bin/apk_copy_sigblock.py tmp/SettingsProvider.stock.apk ${sp_apk} \
+                || error "Failed to restore the SettingsProvider signing block"
+            blue "COS17 CN: Google Mobile Services on by default"
+        else
+            cp -f tmp/SettingsProvider.stock.apk ${sp_apk}
+        fi
+        rm -f tmp/SettingsProvider.stock.apk
+    fi
+    unset gms_src sp_apk
+fi
+
+# -- BakaSU preload ---------------------------------------------------------------
+# The root manager as a removable preload: del-app installs it to /data on
+# first boot, so it updates like any app. Local only (gitignored):
+# devices/common/prebuilt/BakaSU/BakaSU.apk.
+if [[ -f devices/common/prebuilt/BakaSU/BakaSU.apk ]];then
+    if [[ -d build/portrom/images/my_stock ]];then
+        bakasu_dir=build/portrom/images/my_stock/del-app/BakaSU
+    else
+        bakasu_dir=build/portrom/images/product/app/BakaSU
+    fi
+    rm -rf ${bakasu_dir}; mkdir -p ${bakasu_dir}
+    cp -f devices/common/prebuilt/BakaSU/BakaSU.apk ${bakasu_dir}/BakaSU.apk
+    blue "BakaSU: preloaded in ${bakasu_dir#build/portrom/images/}"
+    unset bakasu_dir
 fi
 
 # -- display_fix (bin/port_config): replacement LCD panels ---------------------
@@ -3643,6 +3782,29 @@ if [[ "${base_product_device}" == "OnePlus9Pro" ]] || [[ "${base_product_device}
             unset glass_ui_value
         else
             yellow "Camera: integration.ui.support absent from ${camera_vendor_config}, skipping glass UI patch"
+        fi
+        # Lumo colour palette (Tonality / Saturation / Soft light pad and the
+        # styles): OplusCamera's CameraConfig reads
+        # com.oplus.feature.color.palette.support straight from this file
+        # (CommonUtil.isSupportPalette, the GL 3D LUT preview), so unlike the
+        # HAL tags above, adding the entry works. The 9-series ODM has none.
+        if ! grep -q '"com.oplus.feature.color.palette.support"' "${camera_vendor_config}";then
+            python3 - "${camera_vendor_config}" <<'EOF' || error "Camera: could not add the colour palette tag"
+import json, sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8', newline='').read()
+json.loads(s)
+end = s.rindex(']')
+body = s[:end].rstrip()
+nl = '\r\n' if '\r\n' in s else '\n'
+entry = (',' if body.endswith('}') else '') + nl + nl + '{' + nl + \
+    '  "VendorTag": "com.oplus.feature.color.palette.support",' + nl + \
+    '  "Type": "Byte",' + nl + '  "Count": "1",' + nl + '  "Value": "1"' + nl + '}' + nl
+s = body + entry + s[end:]
+json.loads(s)
+open(p, 'w', encoding='utf-8', newline='').write(s)
+EOF
+            blue "Camera: Lumo colour palette enabled (color.palette.support=1)"
         fi
     else
         yellow "Camera: odm vendor-tag config not found, skipping glass UI patch"
