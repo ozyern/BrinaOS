@@ -3837,6 +3837,36 @@ fi
 if [[ $brina_mode == true ]]; then
 build_static_rro BrinaOSOtaCard
 
+# ColorOS 17 redraws the About card: the OS name is a bitmap (brand_logo,
+# 663x183, lavender fill and soft glow) rather than COS16's white vectors, so
+# BrinaOSBrandName looks out of place there. BrinaOSBrandName17 is the same
+# card restyled for 17 - the BrinaOS wordmark at the stock glyph size, fill and
+# glow (tools/Logo17.java) - and applies on CN and global alike.
+if [[ "${port_oplusrom_version%%.*}" == "17" ]];then
+    build_static_rro BrinaOSBrandName17
+
+    # The COS17 card plays the stock live-wallpaper video and only falls back to
+    # its drawables (about_device_top_video_*_17, which BrinaOSOtaCard replaces
+    # with the BrinaOS art, made by tools/Card17.java) when there is none.
+    # Point the card at video names that do not exist; the wallpaper is untouched.
+    settings_apk=build/portrom/images/system_ext/priv-app/Settings/Settings.apk
+    if [[ -f ${settings_apk} ]];then
+        cp -f ${settings_apk} tmp/Settings.card.stock.apk
+        if python3 bin/patch_settings_card_video.py tmp/Settings.card.stock.apk tmp/Settings.card.unaligned.apk;then
+            otatools/bin/zipalign -f -p 4 tmp/Settings.card.unaligned.apk ${settings_apk} \
+                && python3 bin/apk_copy_sigblock.py tmp/Settings.card.stock.apk ${settings_apk} \
+                || error "Failed to rebuild Settings for the About card"
+            rm -rf $(dirname ${settings_apk})/oat
+            blue "About card: BrinaOS artwork instead of the wallpaper video"
+        else
+            yellow "About card: video lookup not found; the card keeps the wallpaper video"
+            cp -f tmp/Settings.card.stock.apk ${settings_apk}
+        fi
+        rm -f tmp/Settings.card.stock.apk tmp/Settings.card.unaligned.apk
+    fi
+    unset settings_apk
+fi
+
 if [[ $portIsColorOSGlobal == true ]];then
     # BrinaOSBrandName renames the OS on the About device page. There is no
     # "ColorOS" string anywhere in Settings - the name is drawn as a logotype - so
@@ -3844,8 +3874,8 @@ if [[ $portIsColorOSGlobal == true ]];then
     # layout, brand_logo_16_1 on 16.1, about_device_easter_egg_logo behind the
     # long-press easter egg, and coloros_15. The BrinaOS wordmark is drawn in the
     # ColorOS letterforms themselves rather than a lookalike font; the tools
-    # README explains how.
-    build_static_rro BrinaOSBrandName
+    # README explains how. (COS17 uses BrinaOSBrandName17 above instead.)
+    [[ "${port_oplusrom_version%%.*}" == "17" ]] || build_static_rro BrinaOSBrandName
 
     # BrinaOSUpdateApp does the same job for the Software update app, which draws
     # its own card: kv_bg_16* is the picture behind it, logo_coloros* is the
@@ -3859,7 +3889,7 @@ if [[ $portIsColorOSGlobal == true ]];then
     # BrinaOSAiName renames OPPO AI to BrinaAI. The Settings row and the page it
     # opens both belong to com.oplus.pantanal.ums rather than to Settings, which
     # has no "OPPO AI" string at all, so the overlay targets UMS.
-    build_static_rro BrinaOSAiName
+    [[ "${port_oplusrom_version%%.*}" == "17" ]] || build_static_rro BrinaOSAiName
 
     # BrinaOSSetupWizard rebrands com.coloros.bootreg - the setup flow that runs
     # on first boot and after a wipe. Its last page animates the word "ColorOS"
@@ -3873,6 +3903,16 @@ if [[ $portIsColorOSGlobal == true ]];then
     # because ColorOS picks the accent from the system theme, which can be either.
     # None of this shows up again until the next wipe, so testing means factory
     # resetting.
+    [[ "${port_oplusrom_version%%.*}" == "17" ]] || build_static_rro BrinaOSSetupWizard
+fi
+
+# COS17, CN and global alike: the UMS strings (OPPO AI -> BrinaAI, tagline "Your
+# Short n' Sweet AI") and the bootreg resources are unchanged from 16, so the
+# same overlays apply. On 17 the last setup page plays a mascot video
+# (raw/anim_of_complete_page, no text in it) above the same complete_page_logo
+# Lottie the overlay replaces.
+if [[ "${port_oplusrom_version%%.*}" == "17" ]];then
+    build_static_rro BrinaOSAiName
     build_static_rro BrinaOSSetupWizard
 fi
 fi  # brina_mode -- end of BrinaOS branding overlays

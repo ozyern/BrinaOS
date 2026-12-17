@@ -26,6 +26,8 @@ import java.util.Iterator;
  *   java Crop.java <src> <out> <W> <H> <bias> [quality] [scrim]
  *
  * bias is the vertical focus of the crop, 0 = top edge, 1 = bottom edge.
+ * "x:y" sets the horizontal focus too (0 = left edge, 1 = right edge); a plain
+ * number keeps the crop centred horizontally.
  */
 public class Crop {
     public static void main(String[] a) throws Exception {
@@ -34,14 +36,17 @@ public class Crop {
         if (a.length == 1) return;
         String out = a[1];
         int W = Integer.parseInt(a[2]), H = Integer.parseInt(a[3]);
-        double bias = Double.parseDouble(a[4]);           // vertical focus 0..1
+        double hbias = 0.5, bias;                         // focus 0..1
+        if (a[4].contains(":")) { String[] b = a[4].split(":"); hbias = Double.parseDouble(b[0]); bias = Double.parseDouble(b[1]); }
+        else bias = Double.parseDouble(a[4]);
         double q = a.length > 5 ? Double.parseDouble(a[5]) : 0.92;
         String scrim = a.length > 6 ? a[6] : "none";
 
         double want = (double) W / H;
         int cw = src.getWidth(), ch = (int) Math.round(cw / want);
         if (ch > src.getHeight()) { ch = src.getHeight(); cw = (int) Math.round(ch * want); }
-        int x = (src.getWidth() - cw) / 2;
+        int x = (int) Math.round(src.getWidth() * hbias - cw / 2.0);
+        x = Math.max(0, Math.min(src.getWidth() - cw, x));
         int y = (int) Math.round(src.getHeight() * bias - ch / 2.0);
         y = Math.max(0, Math.min(src.getHeight() - ch, y));
         System.out.println("crop " + cw + "x" + ch + " @ " + x + "," + y);

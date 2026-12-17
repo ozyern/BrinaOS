@@ -11,6 +11,9 @@ hunting for the recipe.
 | `Kv.java` | `BrinaOSUpdateApp` — the Software update key visual |
 | `Brand.java` | `BrinaOSBrandName` — the BrinaOS logotype, as a vector |
 | `Logo.java` | `BrinaOSUpdateApp` — the same logotype, as a PNG |
+| `Logo17.java` | `BrinaOSBrandName17` — the ColorOS 17 About card logotype, as a PNG |
+| `Card17.java` | `BrinaOSOtaCard` — the ColorOS 17 square About card artwork |
+| `mkbreeno.py` | `BrinaOSAiName` — Breeno → Brina across the BrinaAI pages, in every locale |
 | `padvec.py` | `BrinaOSUpdateApp` — the same logotype refitted to another vector's box |
 | `mkai.py` | `BrinaOSAiName` — the BrinaAI strings, in every locale |
 | `mklottie.py` | `BrinaOSSetupWizard` — the wordmark animation on the last setup page |
@@ -233,6 +236,78 @@ no WebP encoder on this machine. The background is `Kv.java`'s job.
 
 ---
 
+## Logo17.java — the ColorOS 17 About card wordmark
+
+```sh
+java Logo17.java <stock brand_logo.png> <stock coloros_15.xml> <wordmark.xml> <out.png> [preview.png]
+```
+
+ColorOS 17 dropped the `brand_logo*` vectors: the About card's `coloros_logo`
+`ImageView` shows `drawable/brand_logo`, a 663×183 **PNG** — the wordmark in a
+pale lavender-pink (`#F8EDFF`→`#FFF1FF`) over a faint black glow (≈4% at most,
+blurred ~11 px and dropped ~11 px). The COS16 white vector looks wrong on it.
+
+`Logo17.java` fits the stock outlines (`coloros_15`, which still carries the same
+seven glyphs) onto the stock bitmap to get the exact scale, then draws the new
+wordmark at that scale, centred where stock is, with the stock fill gradient and
+a glow fitted to the stock one (it prints the fit and its residual). Passing
+`coloros_15.xml` itself as the wordmark reproduces stock, which is the check.
+
+```sh
+A=otatools/bin/aapt2
+S=build/portrom/images/system_ext/priv-app/Settings/Settings.apk
+unzip -p "$S" res/drawable/brand_logo.png > brand_logo.png
+$A dump xmltree --file res/drawable/coloros_15.xml "$S" \
+  | grep -oE 'pathData\(0x01010405\)="[^"]*"' | sed 's/pathData(0x01010405)=//' | tr -d '"' > coloros_paths.txt
+# coloros_15.xml for Logo17: the same paths wrapped in a 166x36 <vector>
+java Brand.java coloros_paths.txt BrinaOS "#FFFFFFFF" brina.xml
+java Logo17.java brand_logo.png coloros_15.xml brina.xml \
+     devices/common/rro/BrinaOSBrandName17/res/drawable/brand_logo.png --fill=#FFFFFF
+```
+
+The shipped one is white (`--fill=#FFFFFF`): the stock lavender-pink is tuned to
+the stock artwork and reads as tinted on the Sabrina photo. The glow stays.
+
+---
+
+## Card17.java — the ColorOS 17 About card artwork
+
+```sh
+java Card17.java <src> <out.jpg> <size> [quality] [darken]
+```
+
+COS17's card is a 1312px square that **plays the stock live-wallpaper video**
+(`/my_product/decouping_wallpaper/.../00_ColorOS15/ColorOS1506.mp4`) and holds its
+last frame; the drawables `about_device_top_video_last_frame_17` /
+`_placeholder_17` (1080²) are only its fallback. `bin/patch_settings_card_video.py`
+points the card at video names that do not exist so the fallback always shows
+(the wallpaper keeps its video), and `BrinaOSOtaCard` overrides both drawables.
+
+A square crop of the 984×840 COS16 picture puts the logotype — which COS17 draws
+across the middle of the card — over her face, and the picture is not tall
+enough to crop lower. `Card17.java` fits the picture to the full width at the
+top instead, which lifts the face clear of the logotype, and continues the strip
+below with a mirrored, blurred, darkened copy blended in on a smoothstep, which
+also sits behind "Version up to date":
+
+```sh
+D=devices/common/rro/BrinaOSOtaCard/res/drawable
+java Card17.java $D/device_ota_card_bg.jpg $D/about_device_top_video_last_frame_17.jpg 1080
+cp $D/about_device_top_video_last_frame_17.jpg $D/about_device_top_video_placeholder_17.jpg
+```
+
+The placeholder is the same full-size image: with no video the card can stay on
+it, and the stock 328px one is visibly soft when stretched to the card.
+
+`Crop.java` also takes `x:y` as its bias now (horizontal and vertical focus), for
+crops that need to keep a subject off-centre.
+
+`about_device_easter_egg_logo` and `coloros_15` in that overlay are `brina.xml`
+at scale 1 in the stock 166×36 viewport, shifted 3.26 to the stock centre — not
+`padvec.py`, which would enlarge the letters ~4% to fill the box.
+
+---
+
 ## padvec.py — the wordmark refitted to another vector's box
 
 ```sh
@@ -328,6 +403,26 @@ straight out of `UMS.apk` so it stays right when the target changes.
 
 Drawables were never affected by this: the KV artwork and the logotypes have a
 single default-configuration entry each.
+
+## mkbreeno.py — Breeno → Brina
+
+```sh
+python3 devices/common/rro/tools/mkbreeno.py      # run from the repo root
+```
+
+UMS calls its assistant "Breeno" in ~370 strings, arrays and plurals (Breeno
+Suggestions, Breeno memory, Super Breeno, the privacy texts...). Same rule as
+`mkai.py`: every one has to be repeated in every locale UMS defines. The script
+decodes `UMS.apk` with APKEditor and writes `res/values*/breeno.xml` beside
+`mkai.py`'s `strings.xml`, skipping the nine names `mkai.py` owns. Only "Breeno" /
+"BREENO" are replaced — lowercase `breeno` is in URLs and IDs — and the Chinese
+小布 is left as is. Two things it has to handle: APKEditor writes text raw, so
+`'` and `"` are escaped (text only, not the `<u>`/`<xliff:g>` markup), and a few
+strings exist only in some locales, which aapt2 drops from an overlay without a
+default, so each gets a default copied from an English (else the first) locale.
+
+Re-running `mkai.py` against a CN UMS deletes the locales only global defines;
+restore them (`git checkout`) — extra locales in the overlay are harmless.
 
 ## MockUpdate.java — see the update card before flashing it
 

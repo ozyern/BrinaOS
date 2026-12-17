@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static RRO: the BrinaOS name on the ColorOS 17 About device card.
+     COS17 draws the OS name there as a bitmap (drawable/brand_logo, 663x183,
+     lavender fill with a soft glow) instead of COS16's vectors, so this ships a
+     same-size bitmap made by tools/Logo17.java, plus the vector logos for the
+     long-press easter egg and coloros_15. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="os.brina.overlay.settings.brandname17">
+    <overlay
+        android:targetPackage="com.android.settings"
+        android:isStatic="true"
+        android:priority="9000" />
+    <application android:hasCode="false" />
+</manifest>
