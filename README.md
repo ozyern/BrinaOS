@@ -125,8 +125,6 @@ SM8250 and SM8350 ports get **Feather** automatically. It tunes SurfaceFlinger, 
 
 - 🔅 **AOD:** Display is too dim on SM8250 devices.
 - 🎥 **Multimedia:** Video recording is currently broken on 8 Series and 9R.
-- 🔌 **Audio/Power:** Voice triggers, wired earphones, and power-off charging are taking a sick day.
-- 🍒 **Android 17:** Experimental and untested on real hardware. Expect a little nonsense.
 
 ---
 
