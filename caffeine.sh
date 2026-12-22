@@ -512,7 +512,7 @@ patch_kernel() {
             cd ..
         fi
 
-        if [ -f dtb ]; then
+        if [ -f dtb ] && [ -f "$dtb_file" ]; then
             blue "Replacing dtb"
             cp -fv "$dtb_file" "${vendor_boot_tmp}/dtb"
         fi
@@ -1285,6 +1285,40 @@ _port::vintf_ims_hal_matches() {
     ' "${manifest}"
 }
 
+# Android 17's ims.apk only has an AIDL IImsRadio client. On a HIDL vendor it
+# ends up on ImsRadioNotSupportedHal: IMS never registers, so no VoLTE and no SMS
+# over IMS. The base ROM's ims.apk has the HIDL client. It needs its own VT JNI
+# libraries (the native interface changed) and the port's platform signature.
+# Returns 2 when the port's IMS is left untouched.
+_port::use_base_ims() {
+    local base_ims="$1" target="$2" lib
+    local target_dir base_lib="build/baserom/images/system_ext/lib64"
+    target_dir="$(dirname "${target}")"
+    # Only link-checked with the OxygenOS 14 app; other bases keep the port's.
+    if [[ "${base_android_version:-}" != 14 ]]; then
+        yellow "底包不是 Android 14，保留移植包 IMS" "Base ROM is not Android 14; keeping the port's IMS"
+        return 2
+    fi
+    if [[ ! -f "${target}" ]] || \
+       ! unzip -p "${base_ims}" 'classes*.dex' | grep -aqF 'vendor.qti.hardware.radio.ims@1.0::IImsRadio'; then
+        yellow "底包 IMS 不支持 HIDL，保留移植包 IMS" "Base ROM IMS has no HIDL client; keeping the port's IMS"
+        return 2
+    fi
+    for lib in libimsmedia_jni.so libimscamera_jni.so; do
+        [[ -f "${base_lib}/${lib}" ]] || { yellow "缺少 ${lib}，保留移植包 IMS" "Base ROM ${lib} missing; keeping the port's IMS"; return 2; }
+    done
+    mkdir -p tmp || return 1
+    python3 bin/patch_ims_a17.py "${base_ims}" tmp/ims.unaligned.apk || return 1
+    otatools/bin/zipalign -f -p 4 tmp/ims.unaligned.apk tmp/ims.apk || return 1
+    python3 bin/apk_copy_sigblock.py --replace "${target}" tmp/ims.apk || return 1
+    rm -rf -- "${target_dir}/lib" "${target_dir}/oat"
+    mkdir -p "${target_dir}/lib/arm64" || return 1
+    cp -f -- tmp/ims.apk "${target}" || return 1
+    cp -f -- "${base_lib}/libimsmedia_jni.so" "${base_lib}/libimscamera_jni.so" "${target_dir}/lib/arm64/" || return 1
+    chmod 0644 "${target}" "${target_dir}"/lib/arm64/*.so
+    rm -f tmp/ims.apk tmp/ims.unaligned.apk
+}
+
 _port::patch_ims_stack_for_vndk30() {
     [[ "${port_android_version:-}" == 17 ]] || return 0
     local image_root="build/portrom/images"
@@ -1309,7 +1343,8 @@ _port::patch_ims_stack_for_vndk30() {
         "framework/oat/arm64/qcrilhook.vdex.fsv_meta"
     )
 
-    [[ -f "${ims_patch}" ]] || return 0
+    local base_ims="build/baserom/images/system_ext/priv-app/ims/ims.apk"
+    [[ -f "${ims_patch}" || -f "${base_ims}" ]] || return 0
     for vintf_root in "${vintf_roots[@]}"; do
         [[ -d "${vintf_root}" ]] || continue
         while IFS= read -r -d '' manifest; do
@@ -1321,7 +1356,14 @@ _port::patch_ims_stack_for_vndk30() {
 
     target="${image_root}/system_ext/priv-app/ims/ims.apk"
     mkdir -p "$(dirname "${target}")" || return 1
-    cp -p -- "${ims_patch}" "${target}" || return 1
+    if [[ -f "${ims_patch}" ]]; then
+        cp -p -- "${ims_patch}" "${target}" || return 1
+    else
+        local ims_rc=0
+        _port::use_base_ims "${base_ims}" "${target}" || ims_rc=$?
+        [[ ${ims_rc} -eq 2 ]] && return 0
+        [[ ${ims_rc} -eq 0 ]] || return 1
+    fi
     for manifest in "${stale_oat[@]}"; do
         rm -f -- "${image_root}/system_ext/${manifest}" || return 1
     done

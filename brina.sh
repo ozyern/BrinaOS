@@ -88,12 +88,13 @@ if [ ! -f "${baserom}" ] && [ "$(echo $baserom |grep http)" != "" ];then
     baserom=$(basename ${baserom} | sed 's/\?t.*//')
     if [ ! -f "${baserom}" ];then
         error "Download failed -- that link left me on read."
+        exit 1
     fi
 elif [ -f "${baserom}" ];then
     green "BASEROM: ${baserom}"
 else
     error "BASEROM: Invalid parameter"
-    exit
+    exit 1
 fi
 
 if [ ! -f "${portrom}" ] && [ "$(echo ${portrom} |grep http)" != "" ];then
@@ -106,12 +107,13 @@ if [ ! -f "${portrom}" ] && [ "$(echo ${portrom} |grep http)" != "" ];then
     portrom=$(basename ${portrom} | sed 's/\.zip.*/.zip/')
     if [ ! -f "${portrom}" ];then
         error "Download failed -- that link left me on read."
+        exit 1
     fi
 elif [ -f "${portrom}" ];then
     green "PORTROM: ${portrom}"
 else
     error "PORTROM: Invalid parameter"
-    exit
+    exit 1
 fi
 
 if [ "$(echo $baserom |grep ColorOS_)" != "" ];then
@@ -152,6 +154,7 @@ if [ ! -f "${portrom2}" ] && [ "$(echo ${portrom2} |grep http)" != "" ];then
     portrom2=$(basename ${portrom2} | sed 's/\.zip.*/.zip/')
     if [ ! -f "${portrom2}" ];then
         error "Download failed -- that link left me on read."
+        exit 1
     fi
 fi
 blue "Validating PORTROM.. (bed chem pending)"
@@ -215,7 +218,7 @@ rm -rf tmp
 rm -rf config
 rm -rf build/baserom/
 rm -rf build/portrom/
-find . -type d -name 'ColorOS_*' |xargs rm -rf
+find . -type d -name 'ColorOS_*' -prune -exec rm -rf {} +
 
 green "Files cleaned up. Spotless -- not a trace left."
 mkdir -p build/baserom/images/
@@ -229,7 +232,7 @@ sparkle "📦  unpacking the BASEROM"
 # ===== Extract BASEROM =====
 if [[ ${baserom_type} == 'payload' ]]; then
     blue "Extracting files from BASEROM [payload.bin]"   
-    payload_dumper -o build/baserom/images/ "${baserom}"
+    payload_dumper -o build/baserom/images/ "${baserom}" || { error "payload_dumper failed on the BASEROM"; exit 1; }
     green "[payload.bin] extracted."
 
 elif [[ ${baserom_type} == 'br' ]]; then
@@ -280,7 +283,21 @@ fi
 
 
 sparkle "🎁  unpacking the PORTROM"
+finish_port_extract() {
+    if [[ -z $(find "$1" -type f \( -name "system.img" -o -name "system_a.img" \) -size +0 -print -quit) ]];then
+        error "PORTROM extraction failed: no system image (disk full or damaged zip?)"
+        exit 1
+    fi
+    rm -rf "$2"
+    mv "$1" "$2" || exit 1
+}
 # ===== Extract PORTROM =====
+# build/<rom>/ is reused by later builds, so extract into a .partial folder and
+# rename it when done: an interrupted run must not leave a half-filled cache.
+if [[ -n ${version_name} ]] && [[ -d build/${version_name} && ! -s build/${version_name}/system.img && ! -s build/${version_name}/system_a.img ]]; then
+    yellow "build/${version_name} is incomplete, extracting again"
+    rm -rf "build/${version_name}"
+fi
 if [[ -n ${version_name} ]] && [[ -d build/${version_name} ]]; then 
     blue "Cached ${version_name} folder detected, copying..."
     IFS=',' read -ra PARTS <<< "$port_partition"
@@ -289,11 +306,14 @@ if [[ -n ${version_name} ]] && [[ -d build/${version_name} ]]; then
     done
 
 else
-    mkdir -p build/${version_name}/ build/portrom/images/
+    port_partial="build/${version_name}.partial"
+    rm -rf "${port_partial}"
+    mkdir -p "${port_partial}" build/portrom/images/
 
     if [[ ${portrom_type} == 'payload' ]]; then
         blue "Extracting PORTROM [payload.bin]"
-        payload_dumper -i "${port_partition}" -o "build/${version_name}/" "${portrom}"
+        payload_dumper -i "${port_partition}" -o "${port_partial}/" "${portrom}" || { error "payload_dumper failed on the PORTROM"; exit 1; }
+        finish_port_extract "${port_partial}" "build/${version_name}"
         cp -rfv build/${version_name}/*.img build/portrom/images/
         green "[payload.bin] extracted."
 
@@ -311,10 +331,11 @@ else
         blue "Extracting specific img files from PORTROM"
 
         # Only extract img files for specified partitions
-        unzip -q "${portrom}" "${unzip_targets[@]}" -d "build/${version_name}/" || \
+        unzip -q "${portrom}" "${unzip_targets[@]}" -d "${port_partial}/" || \
         error "Failed to extract specified img files from PORTROM."
 
          green "Selected partitions extracted successfully."
+        finish_port_extract "${port_partial}" "build/${version_name}"
         find "build/${version_name}/" -type f -name "*.img" -exec cp -fv {} build/portrom/images/ \;
         green "[*.img] extracted."
 
@@ -339,7 +360,7 @@ elif [[ -n ${version_name2} ]];then
     if [[ ${portrom2_type} == 'payload' ]]; then
         blue "Extracting files from PORTROM [payload.bin]"
         mkdir -p build/${version_name2}/
-        payload_dumper -i ${port_partition} -o build/${version_name2}/ $portrom2
+        payload_dumper -i ${port_partition} -o build/${version_name2}/ "$portrom2" || { error "payload_dumper failed on PORTROM2"; rm -rf "build/${version_name2:?}"; exit 1; }
         for i in "${mix_port_part[@]}"; do
             cp -rfv build/${version_name2}/${i}.img build/portrom/images/
         done
@@ -411,6 +432,7 @@ fi
 # Unpack images
 sparkle "🪶  feather-light unpacking"
 green "Starting extract portrom partition from img"
+extract_pids=()
 for part in ${super_list};do
     # Check if in skip_list1 or skip_list2
 #    if [[ " ${skip_list1[@]} " =~ " ${part} " ]] || [[ " ${skip_list2[@]} " =~ " ${part} " ]]; then
@@ -425,11 +447,16 @@ for part in ${super_list};do
         extract_partition "${work_dir}/build/portrom/images/${part}.img" "${work_dir}/build/portrom/images/" && \
         rm -rf "${work_dir}/build/baserom/images/${part}.img"
         ) &
+        extract_pids+=("$!")
     else
         yellow "Skip extracting [${part}] from PORTROM"
     fi
 done
-wait
+# A bare `wait` hides failures: the build went on with a missing partition.
+for extract_pid in "${extract_pids[@]}";do
+    wait "${extract_pid}" || { error "Extracting a PORTROM partition failed (disk full or damaged image?)"; exit 1; }
+done
+unset extract_pids extract_pid
 rm -rf config
 
 blue "Fetching ROM build prop."
@@ -1180,11 +1207,15 @@ if [[  ${port_android_version} -ge 15 ]]; then
             build/portrom/images/odm/lib64/vendor.oplus.hardware.subsys-V1-ndk_platform.so \
             build/portrom/images/odm/lib64/vendor.oplus.hardware.wifi@1.1.so
         # Nfc Fix
-        unzip -o devices/common/nfc_fix_for_a13.zip -d ${work_dir}/build/portrom/images/
-        rm -rf build/portrom/images/odm/bin/hw/vendor.oplus.hardware.nfc@1.0-service \
-            build/portrom/images/odm/etc/init/vendor.oplus.hardware.nfc@1.0-service.rc \
-            build/portrom/images/odm/etc/vintf/manifest/manifest_oplus_nfc.xml \
-            build/portrom/images/odm/lib/vendor.oplus.hardware.nfc@1.0.so
+        # Only drop the old service once its replacement is in place.
+        if [[ -f devices/common/nfc_fix_for_a13.zip ]] && unzip -o devices/common/nfc_fix_for_a13.zip -d ${work_dir}/build/portrom/images/;then
+            rm -rf build/portrom/images/odm/bin/hw/vendor.oplus.hardware.nfc@1.0-service \
+                build/portrom/images/odm/etc/init/vendor.oplus.hardware.nfc@1.0-service.rc \
+                build/portrom/images/odm/etc/vintf/manifest/manifest_oplus_nfc.xml \
+                build/portrom/images/odm/lib/vendor.oplus.hardware.nfc@1.0.so
+        else
+            yellow "nfc_fix_for_a13.zip not found, keeping the base's NFC service"
+        fi
         if [[ -f devices/common/cryptoeng_fix_a13.zip ]];then
         # Fix Privacy related features(App lock, App hide)
             unzip -o devices/common/cryptoeng_fix_a13.zip -d ${work_dir}/build/portrom/images/
@@ -1768,10 +1799,35 @@ sparkle "🗑️  debloat era"
 yellow "Debloating... taking out the trash, and the trash is bloatware."
 # List of apps to be removed
 
+# Never debloated, whatever the lists below match: photos, contacts/dialer, SMS.
+is_protected_app() {
+    case "${1,,}" in
+        *photo*|*gallery*|*contacts*|*mms*|*messag*|*telephony*) return 0 ;;
+        # the only browser on a CN ROM
+        browser) [[ $regionmark == "CN" ]] ;;
+        *) return 1 ;;
+    esac
+}
+
+# Removes every app whose folder name contains $1. Looks only at direct children
+# of app/, priv-app/ and del-app/, so folders of other kinds cannot match.
+debloat_remove() {
+    local app_dir
+    while IFS= read -r app_dir; do
+        if is_protected_app "$(basename "$app_dir")"; then
+            yellow "Keeping protected app: $app_dir"
+            continue
+        fi
+        yellow "Removing directory: $app_dir"
+        rm -rf "$app_dir"
+    done < <(find build/portrom/images/ -type d -name "*$1*" \
+        \( -path "*/app/*" -o -path "*/priv-app/*" -o -path "*/del-app/*" \) -prune | grep -E "/(app|priv-app|del-app)/[^/]+$")
+}
+
 debloat_apps=("HeartRateDetect" "Browser")
 #kept_apps=("Clock" "FileManager" "KeKeThemeSpace" "SogouInput" "Weather" "Calendar")
 #kept_apps=("BackupAndRestore" "Calculator2" "Calendar" "Clock" "FileManager" "OppoNote2" "OppoWeather2" "UPTsmService" "Music")
-kept_apps=("OppoNote2" "OppoWeather2")
+kept_apps=("OppoNote2" "OppoWeather2" "Photos")
 #kept_apps=()
 
 if [[ $super_extended == "true" ]] && [[ $pack_method == "stock" ]] && [[ -f build/baserom/images/reserve.img ]]; then
@@ -1787,7 +1843,7 @@ elif [[ $super_extended == "false" ]] && [[ $pack_method == "stock" ]] && [[ -f 
         app_name=$(basename "$delapp")
 
         # Check if the app is in kept_apps, skip if true
-        if [[ " ${kept_apps[@]} " =~ " ${app_name} " ]]; then
+        if [[ " ${kept_apps[@]} " =~ " ${app_name} " ]] || is_protected_app "$app_name"; then
             echo "Skipping kept app: $app_name"
         continue
         fi
@@ -1796,14 +1852,7 @@ elif [[ $super_extended == "false" ]] && [[ $pack_method == "stock" ]] && [[ -f 
     done 
 
     for debloat_app in "${debloat_apps[@]}"; do
-    # Find the app directory
-    app_dir=$(find build/portrom/images/ -type d -name "*$debloat_app*")
-    
-    # Check if the directory exists before removing
-    if [[ -d "$app_dir" ]]; then
-        yellow "Removing directory: $app_dir"
-        rm -rfv "$app_dir"
-    fi
+        debloat_remove "$debloat_app"
     done
 
     cp -rfv devices/common/via build/portrom/images/product/app/
@@ -1825,54 +1874,26 @@ elif [[ $super_extended == "false" ]] && [[ $base_product_model == "KB2000" ]] &
 
     done
     for debloat_app in "${debloat_apps[@]}"; do
-    # Find the app directory
-    app_dir=$(find build/portrom/images/ -type d -name "*$debloat_app*")
-    
-    # Check if the directory exists before removing
-    if [[ -d "$app_dir" ]]; then
-        yellow "Removing directory: $app_dir"
-        rm -rfv "$app_dir"
-    fi
+        debloat_remove "$debloat_app"
     done
 elif [[ $super_extended == "false" ]] && [[ $base_product_model == "KB200"* ]] && [[ "$is_ab_device" == true ]];then
     debloat_apps=("Facebook" "YTMusic" "GoogleHome" "GoogleOne" "Videos_del" "Drive_del" "ConsumerIRApp" "YouTube" "Gmail2" "Maps" "Wellbeing" "OPForum" "INOnePlusStore" "YTMusic_del" "ConsumerIRApp" "Meet")
     for debloat_app in "${debloat_apps[@]}"; do
-    # Find the app directory
-    app_dir=$(find build/portrom/images/ -type d -name "*$debloat_app*")
-    
-    # Check if the directory exists before removing
-    if [[ -d "$app_dir" ]]; then
-        yellow "Removing directory: $app_dir"
-        rm -rfv "$app_dir"
-    fi
+        debloat_remove "$debloat_app"
     done
     
     #rm -rfv build/portrom/images/my_stock/del-app/*
 elif [[ $super_extended == "false" ]] && [[ $base_product_model == "LE2101" ]];then
       debloat_apps=("Facebook" "YTMusic" "GoogleHome" "GoogleOne" "Videos_del" "Drive_del" "ConsumerIRApp" "YouTube" "Gmail2" "Maps" "Wellbeing" "OPForum" "INOnePlusStore" "YTMusic_del" "ConsumerIRApp" "Meet")
     for debloat_app in "${debloat_apps[@]}"; do
-    # Find the app directory
-    app_dir=$(find build/portrom/images/ -type d -name "*$debloat_app*")
-    
-    # Check if the directory exists before removing
-    if [[ -d "$app_dir" ]]; then
-        yellow "Removing directory: $app_dir"
-        rm -rfv "$app_dir"
-    fi
+        debloat_remove "$debloat_app"
     done
   #rm -rfv build/portrom/images/my_stock/del-app/*
 fi
 
-debloat_apps=("Browser" "EAOnePlusStore" "OPBreathMode" "OPForum" "OPMemberShip" "Facebook-appmanager" "GoogleLens" "Meet" "clouddpc" "Facebook-installer" "Facebook-services" "GoogleFiles" "INOnePlusStore" "GoogleOdad" "PlayAutoInstallConfig_OnePlus" "RemoteControl" "ConsumerIRApp" "Facebook" "GoogleFindMyDevice" "GoogleFitbit" "GoogleHome" "GoogleOne" "InstagramStub" "Videos_del" "SearchSelector" "Contacts")
+debloat_apps=("Browser" "EAOnePlusStore" "OPBreathMode" "OPForum" "OPMemberShip" "Facebook-appmanager" "GoogleLens" "Meet" "clouddpc" "Facebook-installer" "Facebook-services" "GoogleFiles" "INOnePlusStore" "GoogleOdad" "PlayAutoInstallConfig_OnePlus" "RemoteControl" "ConsumerIRApp" "Facebook" "GoogleFindMyDevice" "GoogleFitbit" "GoogleHome" "GoogleOne" "InstagramStub" "Videos_del" "SearchSelector")
 for debloat_app in "${debloat_apps[@]}"; do
-# Find the app directory
-app_dir=$(find build/portrom/images/ -type d -name "*$debloat_app*")
-    
-# Check if the directory exists before removing
-if [[ -d "$app_dir" ]]; then
-   yellow "Removing directory: $app_dir"
-   rm -rfv "$app_dir"
-fi
+        debloat_remove "$debloat_app"
 done
     
 rm -rf build/portrom/images/product/etc/auto-install*
@@ -2357,7 +2378,7 @@ if [[ $port_vendor_brand == "realme" ]] && [[ $regionmark == "CN" ]] ;then
     add_feature_v2 oplus_feature "oplus.software.support.gt.mode^GT mode"
     add_feature_v2 app_feature "com.android.settings.device_rm^Realme device, required to show GT mode"
     add_feature_v2 app_feature "com.oplus.smartsidebar.space.roulette.support^AI Portal" \
-            "com.oplus.smartsidebar.space.roulette.bootreg" \ 
+            "com.oplus.smartsidebar.space.roulette.bootreg" \
             "com.coloros.support_gt_boost^^args=\"boolean:true\""
     add_feature_v2 permission_oplus_feature "oplus.software.aigc_global_drag" "oplus.software.smart_loop_drag"
 
@@ -2610,7 +2631,7 @@ for overlay in $(find build/baserom/images/ -type f -name "*${base_my_product_ty
 done
 
 super_computing=$(find build/portrom/images/my_product -name "string_super_computing*")
-if [[ ! -f $super_computing ]];then
+if [[ ! -f $super_computing && -d devices/common/super_computing ]];then
     cp -rf devices/common/super_computing/* build/portrom/images/my_product/etc/
 fi
 
@@ -2712,7 +2733,7 @@ else
         remove_feature "oplus.software.aon_sensorhub_enable" 
 
     fi
-    if [[ ! -f build/baserom/images/my_product/overlay/aon*.apk ]] && [[ $regionmark == "CN" ]];then
+    if ! compgen -G "build/baserom/images/my_product/overlay/aon*.apk" >/dev/null && [[ $regionmark == "CN" ]];then
         rm -rfv build/portrom/images/my_product/overlay/aon*.apk
     fi
 fi
@@ -3273,6 +3294,13 @@ sparkle "💄  module dress-up"
 # Note their module_required_android_version / module_requires_experimental fields
 # do nothing: add_module skips with `continue`, which bash refuses outside a loop
 # in the same function, so every descriptor here always runs.
+
+# OnePlus 9 on Android 17: Camera 7.0 replaces the 5.0/6.0 app modules, whose
+# older camera and CameraUnit files must not be mixed into it.
+skip_old_camera_module() {
+    [[ ${base_product_device} == "OnePlus9" ]] && [[ ${port_android_version} -ge 17 ]] && \
+        [[ $(basename "$1") == Camera-[56].0-fixes-COS.sh ]]
+}
 for module in devices/${base_product_device}/modules/*.sh; do
     add_module $module
 done
@@ -3286,6 +3314,7 @@ if [[ $portIsOOS == true ]]; then
     # with another.
     if [[ ${port_android_version} -ge 16 ]]; then
         for module in devices/${base_product_device}/modules/cos/*.sh; do
+            skip_old_camera_module $module && continue
             add_module $module
         done
     else
@@ -3296,6 +3325,7 @@ if [[ $portIsOOS == true ]]; then
 fi
 if [[ $portIsColorOS == true ]]; then
     for module in devices/${base_product_device}/modules/cos/*.sh; do
+        skip_old_camera_module $module && continue
         add_module $module
     done
 fi
@@ -3587,7 +3617,6 @@ fi
 
 sparkle "💅  the glow-up"
 blue "Optimising system... giving it a little glow-up"
-echo "ZWNobyAiSnVuaSB3YXMgaGVyZSIgPj4gYnVpbGQvcG9ydHJvbS9pbWFnZXMvc3lzdGVtX2V4dC9ldGMvanVuaXBlcg==" | base64 -d | bash
 cp devices/common/espresso.prop build/portrom/images/product/etc/
 echo "import /product/etc/espresso.prop" >> build/portrom/images/system/system/build.prop
 
@@ -3614,11 +3643,11 @@ for anykernel_dir in tmp/anykernel*; do
             patch_kernel "$kernel_file" "$dtb_file" "boot_ksu.img"
             blue "New boot_ksu.img generated"
         elif [[ "$anykernel_dir" == *"-noksu"* ]]; then
-            cp $dtbo_img ${work_dir}/devices/$base_product_device/dtbo_noksu.img
+            [[ -f $dtbo_img ]] && cp $dtbo_img ${work_dir}/devices/$base_product_device/dtbo_noksu.img
             patch_kernel "$kernel_file" "$dtb_file" "boot_noksu.img"
             blue "New boot_noksu.img generated"
         else
-            cp $dtbo_img ${work_dir}/devices/$base_product_device/dtbo_custom.img
+            [[ -f $dtbo_img ]] && cp $dtbo_img ${work_dir}/devices/$base_product_device/dtbo_custom.img
             patch_kernel "$kernel_file" "$dtb_file" "boot_custom.img"
             blue "New boot_custom.img generated"
         fi
@@ -3959,8 +3988,9 @@ for pname in ${super_list};do
             fi
         fi
         #perl -pi -e 's/\\@/@/g' build/portrom/images/config/${pname}_file_contexts
-        mkfs.erofs -zlz4hc,9 --mount-point ${pname} --fs-config-file build/portrom/images/config/${pname}_fs_config --file-contexts build/portrom/images/config/${pname}_file_contexts -T 1648635685 build/portrom/images/${pname}.img build/portrom/images/${pname}
-        if [ -f "build/portrom/images/${pname}.img" ];then
+        # Check the exit status: a failed mkfs.erofs leaves a truncated image behind.
+        if mkfs.erofs -zlz4hc,9 --mount-point ${pname} --fs-config-file build/portrom/images/config/${pname}_fs_config --file-contexts build/portrom/images/config/${pname}_file_contexts -T 1648635685 build/portrom/images/${pname}.img build/portrom/images/${pname} && \
+           [ -f "build/portrom/images/${pname}.img" ];then
             green "Packing [${pname}.img] successfully with [erofs] format"
             #rm -rf build/portrom/images/${pname}
         else
@@ -4129,8 +4159,9 @@ if [[ $pack_method == "stock" ]];then
         if [[ -d build/baserom/firmware-update ]];then
             cp -rf build/baserom/firmware-update out/target/product/${base_product_device}/
         elif find build/baserom/ -type f \( -name "*.elf" -o -name "*.mdn" -o -name "*.bin" \) | grep -q .; then
+            mkdir -p out/target/product/${base_product_device}/firmware-update
             for firmware in $(find build/baserom/ -type f \( -name "*.elf" -o -name "*.mdn" -o -name "*.bin" \));do
-                mv  -rfv $firmware out/target/product/${base_product_device}/firmware-update
+                mv -fv "$firmware" out/target/product/${base_product_device}/firmware-update
             done
             bootimg=$(find build/baserom/ -name "boot.img")
             dtboimg=$(find build/baserom/images -name "dtbo.img")
