@@ -2778,7 +2778,18 @@ else
 fi
 
 if  [[ "${base_product_device}" == "OnePlus9Pro" ]] ||[[ "${base_product_device}" == "OnePlus9" ]];then
-    echo -e "\n[FeatureTorch]\n    isSupportTorchStrengthLevel = TRUE\n    maxStrengthLevel = 4\n    defaultStrengthLevel = 4\n " >> build/portrom/images/odm/etc/camera/CameraHWConfiguration.config
+    # Torch brightness slider. Level 3 is the camera HAL's own torch brightness.
+    # The SM8350 camera HAL cannot set levels: see bin/patch_torch_strength.py.
+    if python3 bin/patch_torch_strength.py build/portrom/images; then
+        cp -f devices/common/torch/libbrinatorch.so build/portrom/images/odm/lib64/ || exit 1
+        chmod 644 build/portrom/images/odm/lib64/libbrinatorch.so
+        torch_config=build/portrom/images/odm/etc/camera/CameraHWConfiguration.config
+        grep -q '^\[FeatureTorch\]' "${torch_config}" || \
+            echo -e "\n[FeatureTorch]\n    isSupportTorchStrengthLevel = TRUE\n    maxStrengthLevel = 4\n    defaultStrengthLevel = 3\n " >> "${torch_config}"
+        blue "Torch: adjustable brightness enabled"
+    else
+        yellow "Torch: camera libraries differ, brightness stays fixed"
+    fi
 fi
 
 # Camera glass UI for the 9 Pro is patched at the very END of the run, in the
