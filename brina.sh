@@ -1369,6 +1369,10 @@ elif [[ $base_android_version -lt 15 ]];then
             case $? in
                 0) otatools/bin/zipalign -f -p 4 tmp/OppoGallery2.agent.apk build/${app_patch_folder}/patched/OppoGallery2.apk \
                        || error "Failed to align the Photo Agent Gallery"
+                   # The rewrite drops the stock signing block, and PackageManager skips an
+                   # unsigned Gallery at boot (no Photos app). Put it back after zipalign.
+                   python3 bin/apk_copy_sigblock.py tmp/OppoGallery2.apk.bak build/${app_patch_folder}/patched/OppoGallery2.apk \
+                       || { error "Failed to restore the Gallery signing block"; exit 1; }
                    blue "Gallery: Photo Agent enabled" ;;
                 2) ;;
                 *) yellow "Gallery: Photo Agent check not found; the editor will not offer it" ;;
@@ -1390,7 +1394,13 @@ if [[ ${base_device_family} == "OPSM8250" ]] || [[ ${base_device_family} == "OPS
         blue "Patch Battery Health Maximum capacity"
         cp -rf $targetBattery tmp/$(basename $targetBattery).bak
         java -jar bin/apktool/APKEditor.jar d -f -i $targetBattery -o tmp/Battery $extra_args
-        python3 bin/patchmethod_v2.py -d tmp/Battery/ -k "getUIsohValue" -m devices/common/patch_battery_soh.txt 
+        # Steady health value; the raw one jumps. See bin/patch_battery_health.py.
+        python3 bin/patch_battery_health.py tmp/Battery \
+            || python3 bin/patchmethod_v2.py -d tmp/Battery/ -k "getUIsohValue" -m devices/common/patch_battery_soh.txt
+        # Charging limit: these kernels have no chg_up_limit node, so the limit is
+        # shown but never applied. See bin/patch_battery_charge_limit.py.
+        python3 bin/patch_battery_charge_limit.py tmp/Battery \
+            || yellow "Battery: charging limit hook not found; the limit will not work"
         java -jar bin/apktool/APKEditor.jar b -f -i tmp/Battery -o build/${app_patch_folder}/patched/Battery.apk $extra_args
         cp -rfv build/${app_patch_folder}/patched/Battery.apk $targetBattery 
     fi
@@ -3817,23 +3827,34 @@ if [[ "${base_product_device}" == "OnePlus9Pro" ]] || [[ "${base_product_device}
         # com.oplus.feature.color.palette.support straight from this file
         # (CommonUtil.isSupportPalette, the GL 3D LUT preview), so unlike the
         # HAL tags above, adding the entry works. The 9-series ODM has none.
-        if ! grep -q '"com.oplus.feature.color.palette.support"' "${camera_vendor_config}";then
-            python3 - "${camera_vendor_config}" <<'EOF' || error "Camera: could not add the colour palette tag"
+        # The pad's Soft light has its own switch per mode, and the palette is
+        # offered in Photo, Portrait and Night. Without the mode's tag the camera
+        # always reads soft light as "default" and the control does nothing: the
+        # 9 Pro ODM lacks the Portrait one, the OnePlus 9 ODM the other two.
+        if python3 -I - "${camera_vendor_config}" <<'EOF'
 import json, sys
 p = sys.argv[1]
 s = open(p, encoding='utf-8', newline='').read()
-json.loads(s)
-end = s.rindex(']')
-body = s[:end].rstrip()
+have = {e.get('VendorTag') for e in json.loads(s) if isinstance(e, dict)}
 nl = '\r\n' if '\r\n' in s else '\n'
-entry = (',' if body.endswith('}') else '') + nl + nl + '{' + nl + \
-    '  "VendorTag": "com.oplus.feature.color.palette.support",' + nl + \
-    '  "Type": "Byte",' + nl + '  "Count": "1",' + nl + '  "Value": "1"' + nl + '}' + nl
-s = body + entry + s[end:]
+for tag in ('com.oplus.feature.color.palette.support',
+            'com.ocs.camera.ipu.soft.light.support',             # Portrait
+            'com.ocs.camera.ipu.soft.light.photo.mode.support',
+            'com.ocs.camera.ipu.soft.light.night.mode.support'):
+    if tag in have:
+        continue
+    end = s.rindex(']')
+    body = s[:end].rstrip()
+    s = body + (',' if body.endswith('}') else '') + nl + nl + '{' + nl + \
+        '  "VendorTag": "' + tag + '",' + nl + \
+        '  "Type": "Byte",' + nl + '  "Count": "1",' + nl + '  "Value": "1"' + nl + '}' + nl + s[end:]
 json.loads(s)
 open(p, 'w', encoding='utf-8', newline='').write(s)
 EOF
-            blue "Camera: Lumo colour palette enabled (color.palette.support=1)"
+        then
+            blue "Camera: Lumo colour palette and its Soft light enabled"
+        else
+            error "Camera: could not add the colour palette tags"
         fi
     else
         yellow "Camera: odm vendor-tag config not found, skipping glass UI patch"
@@ -3841,6 +3862,26 @@ EOF
     unset camera_vendor_config
 fi
 
+# Front camera crash: if the main camera's OIS chip stops answering, camera.ko
+# keeps their shared control bus locked until a reboot, and opening the front
+# camera then aborts the camera service. Let the bus be set up again.
+if [[ ${base_device_family} == "OPSM8350" ]];then
+    mapfile -t camera_kos < <(find build/portrom/images/vendor/lib/modules -name camera.ko -type f 2>/dev/null)
+    if [[ ${#camera_kos[@]} -gt 0 ]];then
+        python3 bin/patch_camera_cci_recover.py "${camera_kos[@]}" \
+            || yellow "Camera: control bus check not found in camera.ko, front camera may crash if OIS is faulty"
+    fi
+    unset camera_kos
+fi
+
+# Random camera crash on opening: libCombineLut.so frees pointers it never set
+# when its colour tables are missing. See bin/patch_camera_combinelut.py.
+mapfile -t camera_luts < <(find build/portrom/images/{my_product,product,system_ext}/ -path '*OplusCamera*' -name libCombineLut.so -type f 2>/dev/null)
+if [[ ${#camera_luts[@]} -gt 0 ]];then
+    python3 bin/patch_camera_combinelut.py "${camera_luts[@]}" \
+        || yellow "Camera: libCombineLut.so has changed, random crash on opening not patched"
+fi
+unset camera_luts
 
 # ── BrinaOS branding overlays ──────────────────────
 # Static RROs compiled or copied out of devices/common/rro/ into product/overlay.

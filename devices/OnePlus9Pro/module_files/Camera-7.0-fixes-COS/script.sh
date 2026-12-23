@@ -116,18 +116,21 @@ fi
 
 # Master mode: the 9 Pro's own odm oplus_camera_config has no
 # com.oplus.feature.master.mode.* tags, so the camera only offers Pro.
-# Add just these two tags. The full Camera-5.0-fixes-ODM config also turns on
-# Live Photo / IPU filters / 120 fps, which makes camera.qcom.so segfault in
-# CamX::AutoFocusNode teardown on every mode switch with this camera.
+# Add just these two tags, plus the XPAN version: without it the camera assumes
+# version 2 and hides the new XPAN UI (the film-camera skin). The full
+# Camera-5.0-fixes-ODM config also turns on Live Photo / IPU filters / 120 fps,
+# which makes camera.qcom.so segfault in CamX::AutoFocusNode teardown on every
+# mode switch with this camera.
 camera7_odm_cfg=${camera7_img}/odm/etc/camera/config/oplus_camera_config
 if [[ -f "${camera7_odm_cfg}" ]];then
-    python3 -I - "${camera7_odm_cfg}" <<'PYEOF' && green "Camera 7.0: Master mode tags in odm oplus_camera_config" || error "Camera 7.0: could not add the Master mode tags"
+    python3 -I - "${camera7_odm_cfg}" <<'PYEOF' && green "Camera 7.0: Master mode and XPAN 3 tags in odm oplus_camera_config" || error "Camera 7.0: could not add the Master mode and XPAN tags"
 import json, sys
 p = sys.argv[1]
 s = open(p).read()
 have = {e.get("VendorTag") for e in json.loads(s) if isinstance(e, dict)}
 add = [("com.oplus.feature.master.mode.support", "Float", "1", "1"),
-       ("com.oplus.feature.master.mode.version", "Float", "1", "2.0")]
+       ("com.oplus.feature.master.mode.version", "Float", "1", "2.0"),
+       ("com.oplus.xpan.mode.version", "Int32", "1", "3")]
 new = [a for a in add if a[0] not in have]
 if new:
     txt = "".join(',\n{\n"VendorTag": "%s",\n"Type": "%s",\n"Count": "%s",\n"Value": "%s"\n}' % a for a in new)
@@ -137,7 +140,7 @@ if new:
     open(p, "w").write(s)
 PYEOF
 else
-    yellow "Camera 7.0: ${camera7_odm_cfg} not found, no Master mode"
+    yellow "Camera 7.0: ${camera7_odm_cfg} not found, no Master mode or new XPAN UI"
 fi
 unset camera7_odm_cfg
 unset -f camera7_write_perm
