@@ -1289,10 +1289,16 @@ _port::vintf_ims_hal_matches() {
 # ends up on ImsRadioNotSupportedHal: IMS never registers, so no VoLTE and no SMS
 # over IMS. The base ROM's ims.apk has the HIDL client. It needs its own VT JNI
 # libraries (the native interface changed) and the port's platform signature.
+# It also needs its own oplus-ims-ext.jar, which only ims.apk loads (by path, at
+# runtime). Android 17's jar wants a second argument for the ImsServiceSub feature
+# and throws IllegalArgumentException in its constructor, so the IMS app dies on
+# start. The modem still registers IMS by itself, the network sends incoming calls
+# there, and nothing on the Android side is left to ring.
 # Returns 2 when the port's IMS is left untouched.
 _port::use_base_ims() {
     local base_ims="$1" target="$2" lib
     local target_dir base_lib="build/baserom/images/system_ext/lib64"
+    local base_ext="build/baserom/images/system_ext/framework/oplus-ims-ext.jar" ext_dir
     target_dir="$(dirname "${target}")"
     # Only link-checked with the OxygenOS 14 app; other bases keep the port's.
     if [[ "${base_android_version:-}" != 14 ]]; then
@@ -1307,7 +1313,16 @@ _port::use_base_ims() {
     for lib in libimsmedia_jni.so libimscamera_jni.so; do
         [[ -f "${base_lib}/${lib}" ]] || { yellow "缺少 ${lib}，保留移植包 IMS" "Base ROM ${lib} missing; keeping the port's IMS"; return 2; }
     done
+    ext_dir="$(dirname "${target}")/../../framework"
+    if [[ -f "${ext_dir}/oplus-ims-ext.jar" && ! -f "${base_ext}" ]]; then
+        yellow "缺少 oplus-ims-ext.jar，保留移植包 IMS" "Base ROM oplus-ims-ext.jar missing; keeping the port's IMS"
+        return 2
+    fi
     mkdir -p tmp || return 1
+    if [[ -f "${base_ext}" ]]; then
+        python3 bin/patch_ims_ext_a17.py "${base_ext}" tmp/ims-ext.unaligned.jar || return 1
+        otatools/bin/zipalign -f -p 4 tmp/ims-ext.unaligned.jar tmp/oplus-ims-ext.jar || return 1
+    fi
     python3 bin/patch_ims_a17.py "${base_ims}" tmp/ims.unaligned.apk || return 1
     otatools/bin/zipalign -f -p 4 tmp/ims.unaligned.apk tmp/ims.apk || return 1
     python3 bin/apk_copy_sigblock.py --replace "${target}" tmp/ims.apk || return 1
@@ -1316,7 +1331,12 @@ _port::use_base_ims() {
     cp -f -- tmp/ims.apk "${target}" || return 1
     cp -f -- "${base_lib}/libimsmedia_jni.so" "${base_lib}/libimscamera_jni.so" "${target_dir}/lib/arm64/" || return 1
     chmod 0644 "${target}" "${target_dir}"/lib/arm64/*.so
-    rm -f tmp/ims.apk tmp/ims.unaligned.apk
+    if [[ -f "${base_ext}" ]]; then
+        cp -f -- tmp/oplus-ims-ext.jar "${ext_dir}/oplus-ims-ext.jar" || return 1
+        chmod 0644 "${ext_dir}/oplus-ims-ext.jar"
+        rm -f -- "${ext_dir}/oplus-ims-ext.jar.fsv_meta" "${ext_dir}"/oat/arm{,64}/oplus-ims-ext.*
+    fi
+    rm -f tmp/ims.apk tmp/ims.unaligned.apk tmp/oplus-ims-ext.jar tmp/ims-ext.unaligned.jar
 }
 
 _port::patch_ims_stack_for_vndk30() {

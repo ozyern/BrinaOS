@@ -87,7 +87,7 @@ Android 17 port ROMs on SM8250 / SM8350 vendors are **experimental**. No receipt
 | **Hotspot (netd `dnsmasq` spawn)** | Old 4.19/5.4 kernels have no `close_range`, so netd's `dnsmasq` died before it started and the hotspot shut off ~1.5 s after turning on. netd now spawns it without `CLOEXEC_DEFAULT`. |
 | **OMAPI / VINTF, NFC, AudioEffectCenter** | Secure element, NFC defaults and the audio effects app all show up for work. |
 | **Perf HAL & display panel sepolicy** | Gated to SM8250 / SM8350, so nobody else gets fixes they don't need. |
-| **HIDL IMS** | Android 17's IMS app only speaks AIDL, so on older vendors VoLTE and SMS over IMS never register. On Android 14 bases, the base ROM's own HIDL IMS app is used instead. Drop `ims-hidl-android17.apk` into `devices/common/` to use a different one. |
+| **HIDL IMS** | Android 17's IMS app only speaks AIDL, so on older vendors VoLTE and SMS over IMS never register. On Android 14 bases, the base ROM's own HIDL IMS app is used instead, together with its `oplus-ims-ext.jar` (with Android 17's jar the app crashes on start and incoming calls never ring). Drop `ims-hidl-android17.apk` into `devices/common/` to use a different one. |
 
 > 🪶 Got a different vendor ABI? Point `PORT_SELINUX_MAP_SOURCE` at your own mapping folder. **Never** rename an Android 17 `31.0.cil` to `30.0.cil` — that's not sweet, that's a bootloop.
 
