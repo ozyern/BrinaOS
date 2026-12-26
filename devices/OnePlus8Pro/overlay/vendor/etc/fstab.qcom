@@ -94,7 +94,7 @@ loop@/data/reserve/reserve.img    /mnt/vendor/my_reserve    ext4     ro   nofail
 loop@/data/reserve/reserve.img    /mnt/vendor/my_reserve    erofs     ro   nofail,latemount
 /mnt/vendor/my_reserve    /my_reserve    none     ro,bind   nofail,latemount
 #ifdef OPLUS_FORCE_AB_OTA_UPDATER
-#sam.li@SYSTEM，2021/09/02,add for mountting op2 to oplusreserve
+#sam.li@SYSTEM,2021/09/02,add for mountting op2 to oplusreserve
 /dev/block/by-name/op2                       /mnt/vendor/oplusreserve           ext4    noatime,nosuid,nodev,barrier=1,data=ordered          wait,check,first_stage_mount,nofail
 #endif
 

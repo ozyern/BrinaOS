@@ -253,18 +253,14 @@ package_extract_zstd "super.zst" "/dev/block/bootdevice/by-name/super"
 [ -e /dev/block/mapper/system_dlkm_a ] && lptools unmap system_dlkm_a && lptools map system_dlkm_a
 #REMAP_END
 
-#ui_print "- 清除缓存"
+# Clear caches
 rm -rf /data/dalvik-cache/arm/*
 rm -rf /data/dalvik-cache/arm64/*
 rm -rf /data/system/package_cache/*
 ui_print " "
 ui_print "Done. That is that me espresso."
-#ui_print "- 刷机完毕"
 ui_print " "
 ui_print " "
-#ui_print "- 如有红色挂载报错请直接忽略"
-#ui_print "- 如有红色挂载报错请直接忽略"
-#ui_print "- 如有红色挂载报错请直接忽略"
 ui_print "Red mount errors above are harmless - ignore them, babe."
 ui_print " "
 

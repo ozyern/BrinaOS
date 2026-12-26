@@ -1,0 +1,307 @@
+.method private static in2023HistTarget(Ljava/lang/String;Lcom/oplus/ocs/camera/common/surface/SurfaceKey;)Z
+    .registers 3
+
+    const-string v0, "start_preview"
+
+    invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_21
+
+    if-eqz p1, :cond_21
+
+    invoke-virtual {p1}, Lcom/oplus/ocs/camera/common/surface/SurfaceKey;->getUsage()Ljava/lang/String;
+
+    move-result-object p0
+
+    const-string v0, "surface_key_preview_in_preview"
+
+    invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_21
+
+    invoke-virtual {p1}, Lcom/oplus/ocs/camera/common/surface/SurfaceKey;->getCameraType()Ljava/lang/String;
+
+    move-result-object p0
+
+    const-string v0, "rear_main"
+
+    invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    return v0
+
+    :cond_21
+    const/4 v0, 0x0
+
+    return v0
+.end method
+
+.method public getSurfaceFormatBySurfaceType(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    .registers 6
+
+    invoke-virtual {p0, p1, p2, p3}, Lcom/oplus/ocs/camera/producer/mode/ProfessionalMode;->cam6OrigSurfaceFormat(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+
+    move-result v0
+
+    sget-boolean v1, Lcom/oplus/ocs/camera/producer/mode/ProfessionalMode;->cam6JpgMax:Z
+
+    if-eqz v1, :cond_1c
+
+    const-string v1, "capture"
+
+    invoke-virtual {v1, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_1c
+
+    if-eqz p3, :cond_1c
+
+    const-string v1, "rear"
+
+    invoke-virtual {p3, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_1c
+
+    const/16 v0, 0x23
+
+    :cond_1c
+    return v0
+.end method
+
+.method public getSurfaceSize(Lcom/oplus/ocs/camera/common/parameter/SdkCameraDeviceConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Ljava/util/List;
+    .registers 10
+
+    sget-boolean v0, Lcom/oplus/ocs/camera/producer/mode/ProfessionalMode;->cam6JpgMax:Z
+
+    if-eqz v0, :cond_23
+
+    const-string v0, "capture"
+
+    invoke-virtual {v0, p2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_23
+
+    new-instance v0, Landroid/util/Size;
+
+    const/16 v1, 0x1f40
+
+    const/16 v2, 0x1770
+
+    invoke-direct {v0, v1, v2}, Landroid/util/Size;-><init>(II)V
+
+    new-instance v1, Landroid/util/Pair;
+
+    invoke-direct {v1, v0, v0}, Landroid/util/Pair;-><init>(Ljava/lang/Object;Ljava/lang/Object;)V
+
+    new-instance v2, Ljava/util/ArrayList;
+
+    invoke-direct {v2}, Ljava/util/ArrayList;-><init>()V
+
+    invoke-interface {v2, v1}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+
+    return-object v2
+
+    :cond_23
+    invoke-virtual/range {p0 .. p5}, Lcom/oplus/ocs/camera/producer/mode/ProfessionalMode;->cam6OrigGetSurfaceSize(Lcom/oplus/ocs/camera/common/parameter/SdkCameraDeviceConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Ljava/util/List;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
+.method protected getSurfaceUseCase(Ljava/lang/String;ZLjava/lang/Float;)Ljava/lang/String;
+    .registers 9
+
+    const/4 v2, 0x0
+
+    :try_start_1
+    invoke-virtual {p0, p1}, Lcom/oplus/ocs/camera/producer/mode/ProfessionalMode;->getConfigureParameter(Ljava/lang/String;)Lcom/oplus/ocs/camera/metadata/parameter/Parameter;
+
+    move-result-object v0
+
+    sget-object v1, Lcom/oplus/ocs/camera/metadata/UConfigureKeys;->KEY_CONFIGURE_RAW_CONTROL:Lcom/oplus/ocs/camera/metadata/RequestKey;
+
+    invoke-virtual {v0, v1}, Lcom/oplus/ocs/camera/metadata/parameter/Parameter;->get(Lcom/oplus/ocs/camera/metadata/RequestKey;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    const-string v1, "jpg_max"
+
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v2
+
+    invoke-virtual {p0, p1}, Lcom/oplus/ocs/camera/producer/mode/ProfessionalMode;->isFullSizeEnable(Ljava/lang/String;)Z
+
+    move-result v1
+
+    or-int/2addr v2, v1
+
+    iget-object v0, p0, Lcom/oplus/ocs/camera/producer/mode/ProfessionalMode;->mRawValue:Ljava/lang/String;
+
+    const-string v1, "jpg_max"
+
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    or-int/2addr v2, v1
+
+    sget-boolean v1, Lcom/oplus/ocs/camera/producer/mode/ProfessionalMode;->cam6AppHiRes:Z
+
+    or-int/2addr v2, v1
+
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    const-string v3, "configure raw="
+
+    invoke-direct {v1, v3}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+
+    const-string v3, " jpgmax="
+
+    invoke-virtual {v1, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+
+    const-string v3, " camera="
+
+    invoke-virtual {v1, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    const-string v3, "Cam6Pro"
+
+    invoke-static {v3, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+    :try_end_45
+    .catch Ljava/lang/Throwable; {:try_start_1 .. :try_end_45} :catch_46
+
+    goto :goto_48
+
+    :catch_46
+    move-exception v0
+
+    const/4 v2, 0x0
+
+    :goto_48
+    sput-boolean v2, Lcom/oplus/ocs/camera/producer/mode/ProfessionalMode;->cam6JpgMax:Z
+
+
+    if-eqz v2, :cond_59
+
+    const-string v0, "Cam6Pro"
+
+    const-string v1, "JPG MAX -> cam6_pro_jpgmax_case, capture 8000x6000 YUV"
+
+    invoke-static {v0, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    const-string v0, "cam6_pro_jpgmax_case"
+
+    return-object v0
+
+    :cond_59
+    invoke-virtual {p0, p1, p2, p3}, Lcom/oplus/ocs/camera/producer/mode/ProfessionalMode;->cam6OrigGetSurfaceUseCase(Ljava/lang/String;ZLjava/lang/Float;)Ljava/lang/String;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
+.method public buildStreamSurface(Lcom/oplus/ocs/camera/common/parameter/SdkCameraDeviceConfig;Ljava/lang/String;)Ljava/util/LinkedList;
+    .registers 9
+
+    const/4 v0, 0x0
+
+    :try_start_1
+    invoke-virtual {p1}, Lcom/oplus/ocs/camera/common/parameter/SdkCameraDeviceConfig;->getPictureSurfaces()Ljava/util/List;
+
+    move-result-object v1
+
+    if-eqz v1, :cond_2d
+
+    invoke-interface {v1}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+
+    move-result-object v2
+
+    :cond_b
+    :goto_b
+    invoke-interface {v2}, Ljava/util/Iterator;->hasNext()Z
+
+    move-result v3
+
+    if-eqz v3, :cond_2d
+
+    invoke-interface {v2}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+
+    move-result-object v3
+
+    check-cast v3, Lcom/oplus/ocs/camera/common/surface/SurfaceWrapper;
+
+    invoke-virtual {v3}, Lcom/oplus/ocs/camera/common/surface/SurfaceWrapper;->getAppSurfaceSize()Landroid/util/Size;
+
+    move-result-object v3
+
+    if-eqz v3, :cond_b
+
+    invoke-virtual {v3}, Landroid/util/Size;->getWidth()I
+
+    move-result v4
+
+    invoke-virtual {v3}, Landroid/util/Size;->getHeight()I
+
+    move-result v5
+
+    mul-int/2addr v4, v5
+
+    const v5, 0x2625a00
+
+    if-lt v4, v5, :cond_b
+
+    const/4 v0, 0x1
+
+    goto :goto_b
+    :try_end_2d
+    .catch Ljava/lang/Throwable; {:try_start_1 .. :try_end_2d} :catch_2d
+
+    :catch_2d
+    :cond_2d
+    sput-boolean v0, Lcom/oplus/ocs/camera/producer/mode/ProfessionalMode;->cam6AppHiRes:Z
+
+
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    const-string v2, "session picture surfaces hires="
+
+    invoke-direct {v1, v2}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    const-string v2, "Cam6Pro"
+
+    invoke-static {v2, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    invoke-super {p0, p1, p2}, Lcom/oplus/ocs/camera/producer/mode/BaseMode;->buildStreamSurface(Lcom/oplus/ocs/camera/common/parameter/SdkCameraDeviceConfig;Ljava/lang/String;)Ljava/util/LinkedList;
+
+    move-result-object v0
+
+    return-object v0
+.end method

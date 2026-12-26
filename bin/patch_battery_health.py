@@ -6,6 +6,7 @@ read /sys/class/oplus_chg/battery/battery_soh. The kernel computes that on the
 fly as battery_fcc * 100 / design capacity, and the gauge's FCC is an estimate
 that moves with temperature, load and learning, so the shown health jumped
 around (60 % to 66 % on a OnePlus 9 Pro). The gauge has no health register.
+On the OnePlus 8 Pro the node is dead, so the helper computes the value itself.
 
 The helper takes at most one reading per 6 h, only with the battery at 20-40 C,
 keeps the last 15 (Settings.Global brina_battery_soh: time,shown,readings...)
@@ -54,9 +55,29 @@ SMALI = r'''.class public final Lcom/brina/battery/Soh;
     const-string v0, "/sys/class/oplus_chg/battery/battery_soh"
     invoke-static {v0}, Lcom/brina/battery/Soh;->read(Ljava/lang/String;)I
     move-result v0
+    if-lez v0, :compute
+    const/16 v1, 0x64
+    if-le v0, v1, :valid
+    # dead battery_soh node (OnePlus 8 Pro): do the kernel's sum here
+    :compute
+    const-string v0, "/sys/class/oplus_chg/battery/battery_fcc"
+    invoke-static {v0}, Lcom/brina/battery/Soh;->read(Ljava/lang/String;)I
+    move-result v0
+    if-lez v0, :invalid
+    const-string v1, "/sys/class/oplus_chg/battery/design_capacity"
+    invoke-static {v1}, Lcom/brina/battery/Soh;->read(Ljava/lang/String;)I
+    move-result v1
+    if-lez v1, :invalid
+    mul-int/lit8 v0, v0, 0x64
+    div-int/2addr v0, v1
     if-lez v0, :invalid
     const/16 v1, 0x64
     if-le v0, v1, :valid
+    # a new battery can measure slightly above its design capacity
+    const/16 v2, 0x78
+    if-gt v0, v2, :invalid
+    move v0, v1
+    goto :valid
     :invalid
     const/4 v0, -0x1
     :valid

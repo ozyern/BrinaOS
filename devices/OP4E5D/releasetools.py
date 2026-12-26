@@ -59,9 +59,9 @@ def IncrementalOTA_GetBlockDifferences(info):
 
 def FullOTA_Assertions(self):
    #self.script.AppendExtra('getprop("ro.separate.soft") == "20061" || abort("E3004: This package is for \"20061\" devices; this is a \"" + getprop("ro.separate.soft") + "\".");')
-   # AOSP edify 要求 assert() 包裹表达式; OPPO 自家 update-binary 容忍裸表达式,
-   # 而 TWRP/AOSP update-binary 严格解析, 裸表达式刷机时报 "unexpected BAD" 解析错误;
-   # 故用 assert() 包裹以同时兼容两类 update-binary。
+   # AOSP edify wants expressions wrapped in assert(). OPPO's own update-binary
+   # accepts bare ones, but TWRP/AOSP parse strictly and stop with "unexpected BAD",
+   # so use assert(), which works with both.
    self.script.AppendExtra(
     'assert(getprop("ro.separate.soft") == "20061" || '
     'abort("E3004: This package is for \\"20061\\" devices; this is a \\"" + getprop("ro.separate.soft") + "\\"."););'

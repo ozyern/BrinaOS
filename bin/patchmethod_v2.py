@@ -85,10 +85,10 @@ def patch_method_in_file(smali_path, method_set, return_type="true"):
 
 def search_and_hook(smali_dir, keyword_pattern, hook_line_template):
     """
-    - 在目录中递归找.smali文件
-    - 找方法中包含keyword_pattern的行
-    - 找到紧跟的 move-result [vp][数字]行
-    - 在move-result行前插入hook_line_template，替换reg占位符为捕获的寄存器名
+    - search the directory for .smali files
+    - find the line in a method that matches keyword_pattern
+    - find the move-result [vp][number] line that follows
+    - insert hook_line_template before it, with reg replaced by the captured register
     """
     keyword_re = re.compile(keyword_pattern)
     move_result_re = re.compile(r'^\s*move-result\s+([vp]\d+)')
@@ -110,16 +110,16 @@ def search_and_hook(smali_dir, keyword_pattern, hook_line_template):
                 if not found_keyword and keyword_re.search(line):
                     found_keyword = True
 
-                # 找到move-result，且之前找到关键字，插入hook
+                # move-result after the keyword: insert the hook
                 if found_keyword:
                     m = move_result_re.match(line)
                     if m:
                         reg = m.group(1)
-                        # 替换hook中的reg占位符
+                        # fill in the reg placeholder
                         hook_line = hook_line_template.replace('reg', reg)
                         new_lines.append(hook_line + '\n')
                         modified = True
-                        found_keyword = False  # reset，避免多次插入
+                        found_keyword = False  # reset, so it is inserted once
                         continue
 
                 new_lines.append(line)
@@ -167,7 +167,7 @@ def main():
     method_body = None
 
     # ---------------------------
-    # hook 模式优先
+    # hook mode comes first
     if "-d" in sys.argv and "-k" in sys.argv and "-hook" in sys.argv:
         dir_index = sys.argv.index("-d") + 1
         key_index = sys.argv.index("-k") + 1
@@ -185,7 +185,7 @@ def main():
         return 0
 
     # ---------------------------
-    # 处理 return 类型参数 (-return true|false|void)
+    # return type argument (-return true|false|void)
     if "-return" in sys.argv:
         return_index = sys.argv.index("-return") + 1
         if return_index < len(sys.argv):
@@ -195,7 +195,7 @@ def main():
             return 1
 
     # ---------------------------
-    # 处理方法体文件参数 (-m)
+    # method body file argument (-m)
     if "-m" in sys.argv:
         m_index = sys.argv.index("-m") + 1
         if m_index < len(sys.argv):
@@ -208,7 +208,7 @@ def main():
                 return 1
 
     # ---------------------------
-    # 目录 + 关键词匹配模式
+    # directory + keyword mode
     if "-d" in sys.argv and "-k" in sys.argv:
         dir_index = sys.argv.index("-d") + 1
         if dir_index >= len(sys.argv):
@@ -233,7 +233,7 @@ def main():
         return 0
 
     # ---------------------------
-    # fallback 单文件模式
+    # fallback: single file mode
     smali_path = sys.argv[1]
     if not os.path.isfile(smali_path):
         print(f"Error: Smali file not found: {smali_path}")
@@ -262,10 +262,10 @@ def main():
         return 1
 
     if extra_method_body:
-        # 使用直接提供的方法体字符串替换
+        # replace with the given method body
         replace_method_body(smali_path, method_name, extra_method_body)
     else:
-        # 使用 return_type 生成 stub
+        # build a stub from return_type
         patch_method_in_file(smali_path, {method_name}, return_type)
 
     return 0

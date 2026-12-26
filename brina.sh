@@ -2266,7 +2266,7 @@ app_features=(
     "com.android.launcher.recent_lock_limit_num^^args=\"String:8|10-16|15-24|20\""
     "com.oplus.battery.whitelist_vowifi^^args=\"boolean:true\""
     "com.oplus.battery.support.smart_refresh" # GT5Pro
-    "com.oplus.battery.life.mode.notificate^^args=\"int:1\"" # 13T indicate if the device is support life mode 1.0：1 2.0：2 
+    "com.oplus.battery.life.mode.notificate^^args=\"int:1\"" # 13T indicate if the device is support life mode 1.0:1 2.0:2 
     "feature.support.game.AI_PLAY" #GT5Pro
     "feature.support.game.AI_PLAY_version3" # GT5Pro
 
@@ -3735,6 +3735,10 @@ if ! _port::patch_performance_sepolicy; then
 fi
 if ! _port::patch_display_panel_sepolicy; then
     error "Display panel SELinux fix failed"
+    exit 1
+fi
+if ! _port::apply_op8pro_a17_fixes || ! _port::patch_op8pro_sepolicy; then
+    error "OnePlus 8 Pro Android 17 fixes failed"
     exit 1
 fi
 

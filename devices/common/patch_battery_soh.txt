@@ -1,15 +1,15 @@
     .registers 6
 
     .line 1
-    const/4 v0, -0x1  # 默认返回值
+    const/4 v0, -0x1  # default return value
 
     :try_start_1
-    # 创建文件对象
+    # open the file
     new-instance v1, Ljava/io/File;
     const-string v2, "/sys/class/oplus_chg/battery/battery_soh"
     invoke-direct {v1, v2}, Ljava/io/File;-><init>(Ljava/lang/String;)V
 
-    # 读取文件内容
+    # read the file
     new-instance v2, Ljava/io/BufferedReader;
     new-instance v3, Ljava/io/FileReader;
     invoke-direct {v3, v1}, Ljava/io/FileReader;-><init>(Ljava/io/File;)V
@@ -18,23 +18,23 @@
     invoke-virtual {v2}, Ljava/io/BufferedReader;->readLine()Ljava/lang/String;
     move-result-object v1
 
-    invoke-virtual {v2}, Ljava/io/BufferedReader;->close()V  # 关闭流
+    invoke-virtual {v2}, Ljava/io/BufferedReader;->close()V  # close the stream
 
-    # 空值检查
+    # null check
     if-nez v1, :cond_18
     return v0
 
     :cond_18
-    # 转换为整数
+    # convert to an integer
     invoke-static {v1}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
     move-result v1
 
-    # 有效性检查 (1-100)
+    # valid range (1-100)
     const/4 v2, 0x1
     if-lt v1, v2, :cond_23
     const/16 v2, 0x64
     if-gt v1, v2, :cond_23
-    move v0, v1  # 返回有效值
+    move v0, v1  # return the valid value
 
     :cond_23
     return v0

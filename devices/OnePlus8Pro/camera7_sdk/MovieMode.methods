@@ -1,0 +1,81 @@
+.method private static setIn2023MovieWb(Lcom/oplus/ocs/camera/metadata/parameter/PreviewParameter$Builder;I)V
+    .registers 6
+
+    :try_start_0
+    const-class v2, Ljava/lang/Integer;
+
+    const/4 v3, 0x0
+
+    if-lez p1, :cond_14
+
+    new-instance v0, Landroid/hardware/camera2/CaptureRequest$Key;
+
+    const-string v1, "org.codeaurora.qcamera3.manualWB.color_temperature"
+
+    invoke-direct {v0, v1, v2}, Landroid/hardware/camera2/CaptureRequest$Key;-><init>(Ljava/lang/String;Ljava/lang/Class;)V
+
+    invoke-static {p1}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v1
+
+    invoke-virtual {p0, v0, v1}, Lcom/oplus/ocs/camera/metadata/parameter/PreviewParameter$Builder;->set(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)Lcom/oplus/ocs/camera/metadata/parameter/Parameter$BaseBuilder;
+
+    const/4 v3, 0x1
+
+    :cond_14
+    new-instance v0, Landroid/hardware/camera2/CaptureRequest$Key;
+
+    const-string v1, "org.codeaurora.qcamera3.manualWB.partial_mwb_mode"
+
+    invoke-direct {v0, v1, v2}, Landroid/hardware/camera2/CaptureRequest$Key;-><init>(Ljava/lang/String;Ljava/lang/Class;)V
+
+    invoke-static {v3}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v1
+
+    invoke-virtual {p0, v0, v1}, Lcom/oplus/ocs/camera/metadata/parameter/PreviewParameter$Builder;->set(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)Lcom/oplus/ocs/camera/metadata/parameter/Parameter$BaseBuilder;
+    :try_end_22
+    .catch Ljava/lang/IllegalArgumentException; {:try_start_0 .. :try_end_22} :catch_23
+
+    return-void
+
+    :catch_23
+    move-exception v0
+
+    return-void
+.end method
+
+.method protected isVideo10BitOpen(Ljava/lang/String;)Z
+    .registers 4
+
+    invoke-virtual {p0, p1}, Lcom/oplus/ocs/camera/producer/mode/MovieMode;->getConfigureParameter(Ljava/lang/String;)Lcom/oplus/ocs/camera/metadata/parameter/Parameter;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_16
+
+    sget-object v1, Lcom/oplus/ocs/camera/metadata/UConfigureKeys;->KEY_MOVIE_HDR_ENABLE:Lcom/oplus/ocs/camera/metadata/ConfigureKey;
+
+    invoke-virtual {v0, v1}, Lcom/oplus/ocs/camera/metadata/parameter/Parameter;->get(Lcom/oplus/ocs/camera/metadata/RequestKey;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    sget-object v1, Lcom/oplus/ocs/camera/common/util/CameraConstant;->STATUS_ON:Ljava/lang/Byte;
+
+    invoke-virtual {v1, v0}, Ljava/lang/Byte;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_16
+
+    const/4 v0, 0x0
+
+    return v0
+
+    :cond_16
+    invoke-super {p0, p1}, Lcom/oplus/ocs/camera/producer/mode/VideoMode;->isVideo10BitOpen(Ljava/lang/String;)Z
+
+    move-result v0
+
+    return v0
+.end method

@@ -1,0 +1,314 @@
+.method public getSurfaceSize(Lcom/oplus/ocs/camera/common/parameter/SdkCameraDeviceConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Ljava/util/List;
+    .registers 15
+
+    invoke-virtual/range {p0 .. p5}, Lcom/oplus/ocs/camera/producer/mode/PhotoMode;->cam6OrigSurfaceSize(Lcom/oplus/ocs/camera/common/parameter/SdkCameraDeviceConfig;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)Ljava/util/List;
+
+    move-result-object v0
+
+    :try_start_4
+    const-string v1, "capture"
+
+    invoke-virtual {v1, p2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_89
+
+    const-string v1, "front_main"
+
+    invoke-virtual {v1, p4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_89
+
+    if-eqz v0, :cond_89
+
+    invoke-interface {v0}, Ljava/util/List;->size()I
+
+    move-result v1
+
+    if-lez v1, :cond_89
+
+    const/4 v1, 0x0
+
+    invoke-interface {v0, v1}, Ljava/util/List;->get(I)Ljava/lang/Object;
+
+    move-result-object v1
+
+    check-cast v1, Landroid/util/Pair;
+
+    iget-object v1, v1, Landroid/util/Pair;->first:Ljava/lang/Object;
+
+    check-cast v1, Landroid/util/Size;
+
+    if-eqz v1, :cond_89
+
+    invoke-virtual {v1}, Landroid/util/Size;->getWidth()I
+
+    move-result v2
+
+    int-to-double v2, v2
+
+    invoke-virtual {v1}, Landroid/util/Size;->getHeight()I
+
+    move-result v4
+
+    int-to-double v4, v4
+
+    div-double/2addr v2, v4
+
+    sget-object v4, Lcom/oplus/ocs/camera/common/util/CameraConfigBase;->KEY_PHOTO_FRONT_MFNR_PICTURE_SIZE:Lcom/oplus/ocs/camera/common/util/CameraConfigBase$Key;
+
+    invoke-static {v4, v2, v3}, Lcom/oplus/ocs/camera/common/util/Util;->getMaxSize(Lcom/oplus/ocs/camera/common/util/CameraConfigBase$Key;D)Landroid/util/Size;
+
+    move-result-object v4
+
+    if-eqz v4, :cond_89
+
+    invoke-virtual {v4}, Landroid/util/Size;->getWidth()I
+
+    move-result v5
+
+    invoke-virtual {v1}, Landroid/util/Size;->getWidth()I
+
+    move-result v6
+
+    if-le v5, v6, :cond_89
+
+    new-instance v5, Ljava/util/ArrayList;
+
+    invoke-direct {v5}, Ljava/util/ArrayList;-><init>()V
+
+    new-instance v6, Landroid/util/Pair;
+
+    invoke-direct {v6, v4, v4}, Landroid/util/Pair;-><init>(Ljava/lang/Object;Ljava/lang/Object;)V
+
+    invoke-interface {v5, v6}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+
+    iget-object v6, p0, Lcom/oplus/ocs/camera/producer/mode/PhotoMode;->mTagMap:Ljava/util/Map;
+
+    if-eqz v6, :cond_6a
+
+    invoke-interface {v6, p4}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
+
+    move-result-object v6
+
+    check-cast v6, Lcom/oplus/ocs/camera/common/util/ApsRequestTag;
+
+    if-eqz v6, :cond_6a
+
+    iput-object v4, v6, Lcom/oplus/ocs/camera/common/util/ApsRequestTag;->mInputPictureSize:Landroid/util/Size;
+
+    iput-object v4, v6, Lcom/oplus/ocs/camera/common/util/ApsRequestTag;->mCropPictureSize:Landroid/util/Size;
+
+    const-string v7, "Cam6UseCase"
+
+    const-string v8, "front aps tag input/crop set"
+
+    invoke-static {v7, v8}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    :cond_6a
+    new-instance v6, Ljava/lang/StringBuilder;
+
+    invoke-direct {v6}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v7, "front capture "
+
+    invoke-virtual {v6, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v6, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+
+    const-string v7, " -> "
+
+    invoke-virtual {v6, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v6, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v6}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v6
+
+    const-string v7, "Cam6UseCase"
+
+    invoke-static {v7, v6}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    move-object v0, v5
+    :try_end_89
+    .catch Ljava/lang/Throwable; {:try_start_4 .. :try_end_89} :catch_89
+
+    :catch_89
+    :cond_89
+    return-object v0
+.end method
+
+.method public getSurfaceUseCase(Ljava/lang/String;ZLjava/lang/Float;)Ljava/lang/String;
+    .registers 8
+
+    invoke-virtual {p0, p1, p2, p3}, Lcom/oplus/ocs/camera/producer/mode/PhotoMode;->cam6OrigSurfaceUseCase(Ljava/lang/String;ZLjava/lang/Float;)Ljava/lang/String;
+
+    move-result-object v0
+
+    const-string v1, "front_single_mfnr_photo_case"
+
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_e
+
+    const-string v0, "front_single_photo_case"
+
+    :cond_e
+    :try_start_e
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v2, "photo cam="
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v2, " uc="
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v2, " valid="
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {p0}, Lcom/oplus/ocs/camera/producer/mode/PhotoMode;->isFrontMFRNSizeValid()Z
+
+    move-result v2
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+
+    const-string v2, " supported="
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    iget-boolean v2, p0, Lcom/oplus/ocs/camera/producer/mode/PhotoMode;->mbIsFrontMFNRSizeSupported:Z
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    const-string v2, "Cam6UseCase"
+
+    invoke-static {v2, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+    :try_end_42
+    .catch Ljava/lang/Throwable; {:try_start_e .. :try_end_42} :catch_42
+
+    :catch_42
+    return-object v0
+.end method
+
+.method protected onConfigure(Lcom/oplus/ocs/camera/producer/device/CameraSessionEntity;Lcom/oplus/ocs/camera/common/parameter/SdkCameraDeviceConfig;Ljava/lang/String;Lcom/oplus/ocs/camera/common/util/ApsRequestTag;)V
+    .registers 10
+
+    invoke-virtual {p0, p1, p2, p3, p4}, Lcom/oplus/ocs/camera/producer/mode/PhotoMode;->cam6OrigOnConfigure(Lcom/oplus/ocs/camera/producer/device/CameraSessionEntity;Lcom/oplus/ocs/camera/common/parameter/SdkCameraDeviceConfig;Ljava/lang/String;Lcom/oplus/ocs/camera/common/util/ApsRequestTag;)V
+
+    :try_start_3
+    if-eqz p4, :cond_64
+
+    if-eqz p2, :cond_64
+
+    const-string v0, "front_main"
+
+    invoke-virtual {v0, p3}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_64
+
+    invoke-virtual {p0}, Lcom/oplus/ocs/camera/producer/mode/PhotoMode;->isFrontMFRNSizeValid()Z
+
+    move-result v0
+
+    if-eqz v0, :cond_64
+
+    invoke-virtual {p2}, Lcom/oplus/ocs/camera/common/parameter/SdkCameraDeviceConfig;->getPictureSurfaces()Ljava/util/List;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_64
+
+    invoke-interface {v0}, Ljava/util/List;->size()I
+
+    move-result v1
+
+    if-lez v1, :cond_64
+
+    const/4 v1, 0x0
+
+    invoke-interface {v0, v1}, Ljava/util/List;->get(I)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Lcom/oplus/ocs/camera/common/surface/SurfaceWrapper;
+
+    invoke-virtual {v0}, Lcom/oplus/ocs/camera/common/surface/SurfaceWrapper;->getHalSurfaceSize()Landroid/util/Size;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_64
+
+    invoke-virtual {v0}, Landroid/util/Size;->getWidth()I
+
+    move-result v1
+
+    const/16 v2, 0x1000
+
+    if-lt v1, v2, :cond_64
+
+    iput-object v0, p4, Lcom/oplus/ocs/camera/common/util/ApsRequestTag;->mInputPictureSize:Landroid/util/Size;
+
+    iput-object v0, p4, Lcom/oplus/ocs/camera/common/util/ApsRequestTag;->mCropPictureSize:Landroid/util/Size;
+
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v2, "front aps input/crop = "
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+
+    const-string v2, " picture="
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    iget-object v2, p4, Lcom/oplus/ocs/camera/common/util/ApsRequestTag;->mPictureSize:Landroid/util/Size;
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+
+    const-string v2, " output="
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    iget-object v2, p4, Lcom/oplus/ocs/camera/common/util/ApsRequestTag;->mOutputPictureSize:Landroid/util/Size;
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    const-string v2, "Cam6UseCase"
+
+    invoke-static {v2, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+    :try_end_64
+    .catch Ljava/lang/Throwable; {:try_start_3 .. :try_end_64} :catch_64
+
+    :catch_64
+    :cond_64
+    return-void
+.end method
+

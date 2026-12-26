@@ -1,0 +1,34 @@
+.method public port8tDropImage()V
+    .registers 2
+
+    iget-object v0, p0, Lcom/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsResult;->mImageBuffer:Lcom/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsResult$ImageBuffer;
+
+    if-eqz v0, :cond_8
+
+    invoke-virtual {v0}, Lcom/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsResult$ImageBuffer;->close()V
+
+    goto :goto_f
+
+    :cond_8
+    iget-object v0, p0, Lcom/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsResult;->mImage:Landroid/media/Image;
+
+    if-eqz v0, :cond_f
+
+    :try_start_c
+    invoke-virtual {v0}, Landroid/media/Image;->close()V
+    :try_end_f
+    .catch Ljava/lang/Throwable; {:try_start_c .. :try_end_f} :catch_f
+
+    :catch_f
+    :cond_f
+    :goto_f
+    const/4 v0, 0x0
+
+    iput-object v0, p0, Lcom/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsResult;->mImageBuffer:Lcom/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsResult$ImageBuffer;
+
+    iput-object v0, p0, Lcom/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsResult;->mImage:Landroid/media/Image;
+
+    iput-object v0, p0, Lcom/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsResult;->mHwbuffer:Landroid/hardware/HardwareBuffer;
+
+    return-void
+.end method

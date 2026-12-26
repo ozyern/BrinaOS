@@ -1,0 +1,8 @@
+service op8pro_cpu_battery /system_ext/bin/op8pro-cpu-battery.sh
+    class late_start
+    user root
+    group root
+    disabled
+
+on property:sys.boot_completed=1
+    start op8pro_cpu_battery

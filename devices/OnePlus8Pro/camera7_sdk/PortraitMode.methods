@@ -1,0 +1,73 @@
+.method private static setFrontStillStreamMap(Lcom/oplus/ocs/camera/metadata/parameter/PreviewParameter$Builder;)V
+    .registers 5
+
+    new-instance v0, Landroid/hardware/camera2/CaptureRequest$Key;
+
+    const-string v1, "org.codeaurora.qcamera3.sessionParameters.availableStreamMap"
+
+    const-class v2, [I
+
+    invoke-direct {v0, v1, v2}, Landroid/hardware/camera2/CaptureRequest$Key;-><init>(Ljava/lang/String;Ljava/lang/Class;)V
+
+    const/16 v1, 0x30
+
+    new-array v1, v1, [I
+
+    fill-array-data v1, :array_14
+
+    invoke-virtual {p0, v0, v1}, Lcom/oplus/ocs/camera/metadata/parameter/PreviewParameter$Builder;->set(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)Lcom/oplus/ocs/camera/metadata/parameter/Parameter$BaseBuilder;
+
+    return-void
+
+    :array_14
+    .array-data 4
+        0x5a0
+        0x438
+        0x22
+        0x0
+        0x1
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x1200
+        0xd80
+        0x23
+        0x1
+        0x2
+        0x0
+        0x1
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x2d0
+        0x21c
+        0x23
+        0x2
+        0x1
+        0x1
+        0x1
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+        0x0
+    .end array-data
+.end method

@@ -28,62 +28,22 @@ _caf_stamp() {
 
 # 💔 Something broke. Please please please don't prove me wrong.
 error() {
-    if [ "$#" -eq 2 ]; then
-        if [[ "$LANG" == zh_CN* ]]; then
-            echo -e "$(_caf_stamp) ${CAF_CHERRY}💔 $1${CAF_RESET}"
-        else
-            echo -e "$(_caf_stamp) ${CAF_CHERRY}💔 $2${CAF_RESET}"
-        fi
-    elif [ "$#" -eq 1 ]; then
-        echo -e "$(_caf_stamp) ${CAF_CHERRY}💔 $1${CAF_RESET}"
-    else
-        echo "Usage: error <Message>"
-    fi
+    echo -e "$(_caf_stamp) ${CAF_CHERRY}💔 $*${CAF_RESET}"
 }
 
 # ✨ A warning. Not a dealbreaker, just a little bit of nonsense.
 yellow() {
-    if [ "$#" -eq 2 ]; then
-        if [[ "$LANG" == zh_CN* ]]; then
-            echo -e "$(_caf_stamp) ${CAF_HONEY}✨ $1${CAF_RESET}"
-        else
-            echo -e "$(_caf_stamp) ${CAF_HONEY}✨ $2${CAF_RESET}"
-        fi
-    elif [ "$#" -eq 1 ]; then
-        echo -e "$(_caf_stamp) ${CAF_HONEY}✨ $1${CAF_RESET}"
-    else
-        echo "Usage: yellow <Message>"
-    fi
+    echo -e "$(_caf_stamp) ${CAF_HONEY}✨ $*${CAF_RESET}"
 }
 
 # 🎀 Work in progress. We're in our building era.
 blue() {
-    if [ "$#" -eq 2 ]; then
-        if [[ "$LANG" == zh_CN* ]]; then
-            echo -e "$(_caf_stamp) ${CAF_LILAC}🎀 $1${CAF_RESET}"
-        else
-            echo -e "$(_caf_stamp) ${CAF_LILAC}🎀 $2${CAF_RESET}"
-        fi
-    elif [ "$#" -eq 1 ]; then
-        echo -e "$(_caf_stamp) ${CAF_LILAC}🎀 $1${CAF_RESET}"
-    else
-        echo "Usage: blue <Message>"
-    fi
+    echo -e "$(_caf_stamp) ${CAF_LILAC}🎀 $*${CAF_RESET}"
 }
 
 # 💅 It worked. Is it that sweet? I guess so.
 green() {
-    if [ "$#" -eq 2 ]; then
-        if [[ "$LANG" == zh_CN* ]]; then
-            echo -e "$(_caf_stamp) ${CAF_GLOSS}💅 $1${CAF_RESET}"
-        else
-            echo -e "$(_caf_stamp) ${CAF_GLOSS}💅 $2${CAF_RESET}"
-        fi
-    elif [ "$#" -eq 1 ]; then
-        echo -e "$(_caf_stamp) ${CAF_GLOSS}💅 $1${CAF_RESET}"
-    else
-        echo "Usage: green <Message>"
-    fi
+    echo -e "$(_caf_stamp) ${CAF_GLOSS}💅 $*${CAF_RESET}"
 }
 
 # ── Stage decoration ──────────────────────────────────────────────────
@@ -311,18 +271,18 @@ patch_kernel_to_bootimg() {
     cd ramdisk
     EXTRACT_UNSAFE_SYMLINKS=1 cpio -d -F ../ramdisk.cpio -i
     disable_avb_verify ${work_dir}/tmp/boot/
-    # #添加erofs文件系统fstab
+    # # Add the erofs filesystem to fstab
     # if [[ ${pack_type} == "EROFS" ]];then
-    #     blue "检查 ramdisk fstab.qcom是否需要添加erofs挂载点" "Check if ramdisk fstab.qcom needs to add erofs mount point."
+    #     blue "Check if ramdisk fstab.qcom needs to add erofs mount point."
     #     if ! grep -q "erofs" ${work_dir}/tmp/boot/ramdisk/fstab.qcom ; then
     #             for pname in ${super_list}; do
     #                 sed -i "/\/${pname}[[:space:]]\+ext4/{p;s/ext4/erofs/;s/ro,barrier=1,discard/ro/;}" ${work_dir}/tmp/boot/ramdisk/fstab.qcom
     #                 added_line=$(sed -n "/\/${pname}[[:space:]]\+erofs/p" ${work_dir}/tmp/boot/ramdisk/fstab.qcom)
     
     #                 if [ -n "$added_line" ]; then
-    #                     yellow "添加${pname}成功" "Adding erofs mount point [$pname]"
+    #                     yellow "Adding erofs mount point [$pname]"
     #                 else
-    #                     error "添加失败，请检查" "Adding faild, please check."
+    #                     error "Adding faild, please check."
     #                     exit 1 
     #                 fi
     #             done
@@ -596,7 +556,7 @@ add_feature_v2() {
             base_file="com.oplus.app-features"
             root_tag="extend_features"
             node_tag="app_feature"
-            attr_prefix='name=' # 后面拼上 args
+            attr_prefix='name=' # args is appended below
             ;;
         permission_feature)
             dir="build/portrom/images/my_product/etc/permissions"
@@ -988,7 +948,7 @@ fix_oldfaceunlock() {
     #     blue "Unlock mini capsule feature "
     #     music_apps=("com.tencent.qqmusic" "com.netease.cloudmusic" "com.heytap.music" "com.kugou.android" "com.tencent.karaoke" "cn.kuwo.player" "com.luna.music" "cmccwm.mobilemusic" "cn.missevan" "com.kugou.android.lite" "cn.wenyu.bodian" "com.duoduo.opera" "com.kugou.viper" "com.tencent.qqmusicpad" "com.aichang.yage" "com.blueocean.musicplayer" "com.tencent.blackkey" "com.e5837972.kgt" "com.android.mediacenter" "com.kugou.dj" "fm.xiami.main" "com.tencent.qqmusiclite" "com.blueocean.huoledj" "com.ting.mp3.android" "com.kk.xx.music" "ht.nct" "com.ximalaya.ting.android" "com.kuaiyin.player" "com.changba" "fm.qingting.qtradio" "com.yibasan.lizhifm" "com.shinyv.cnr" "app.podcast.cosmos" "com.tencent.radio" "com.kuaiyuhudong.djshow" "com.yusi.chongchong" "bubei.tingshu" "io.dushu.fandengreader" "com.tencent.weread" "com.soundcloud.android" "com.dywx.larkplayer" "com.shazam.android" "com.smule.singandroid" "com.andromo.dev445584.app545102" "com.anghami" "com.recorder.music.mp3.musicplayer" "com.atpc" "com.bandlab.bandlab" "com.gaana" "com.karaoke.offline.download.free.karaoke.music" "com.shaiban.audioplayer.mplayer" "com.jamendoandoutly.mainpakage" "com.spotify.music" "com.ezen.ehshig" "com.hiby.music" "com.tan8" "org.videolan.vlc" "video.player.videoplayer" "com.ted.android")
     #     for package in "${music_apps[@]}"; do
-    #         # 检查包名是否已经存在
+    #         # Is the package listed already?
     #         if ! xmlstarlet sel -t -v "//packageInfo[@packageName='$package']" "$white_list_xml" | grep -q .; then
     #         xmlstarlet ed -L -s "/filter-conf" -t elem -n "packageInfo" -v "" -i "/filter-conf/packageInfo[not(@packageName)]" -t attr -n "packageName" -v "com.netease.music" $white_list_xml
     #         fi
@@ -1222,15 +1182,13 @@ install_property_compat_policy() {
     done
     [[ -n "${source}" ]] || return 0
     python3 -m json.tool "${source}" >/dev/null 2>&1 || {
-        error "property_compat.json 格式无效: ${source}" \
-            "Invalid property_compat.json syntax: ${source}"
+        error "Invalid property_compat.json syntax: ${source}"
         return 1
     }
     local destination="build/portrom/images/system_ext/etc/oplus/property_compat.json"
     mkdir -p "$(dirname "${destination}")" || return 1
     install -m 0644 "${source}" "${destination}" || return 1
-    blue "已安装属性兼容策略: ${source}" \
-        "Installed property compatibility policy: ${source}"
+    blue "Installed property compatibility policy: ${source}"
 }
 
 ensure_android_ext_shared_library() {
@@ -1302,20 +1260,20 @@ _port::use_base_ims() {
     target_dir="$(dirname "${target}")"
     # Only link-checked with the OxygenOS 14 app; other bases keep the port's.
     if [[ "${base_android_version:-}" != 14 ]]; then
-        yellow "底包不是 Android 14，保留移植包 IMS" "Base ROM is not Android 14; keeping the port's IMS"
+        yellow "Base ROM is not Android 14; keeping the port's IMS"
         return 2
     fi
     if [[ ! -f "${target}" ]] || \
        ! unzip -p "${base_ims}" 'classes*.dex' | grep -aqF 'vendor.qti.hardware.radio.ims@1.0::IImsRadio'; then
-        yellow "底包 IMS 不支持 HIDL，保留移植包 IMS" "Base ROM IMS has no HIDL client; keeping the port's IMS"
+        yellow "Base ROM IMS has no HIDL client; keeping the port's IMS"
         return 2
     fi
     for lib in libimsmedia_jni.so libimscamera_jni.so; do
-        [[ -f "${base_lib}/${lib}" ]] || { yellow "缺少 ${lib}，保留移植包 IMS" "Base ROM ${lib} missing; keeping the port's IMS"; return 2; }
+        [[ -f "${base_lib}/${lib}" ]] || { yellow "Base ROM ${lib} missing; keeping the port's IMS"; return 2; }
     done
     ext_dir="$(dirname "${target}")/../../framework"
     if [[ -f "${ext_dir}/oplus-ims-ext.jar" && ! -f "${base_ext}" ]]; then
-        yellow "缺少 oplus-ims-ext.jar，保留移植包 IMS" "Base ROM oplus-ims-ext.jar missing; keeping the port's IMS"
+        yellow "Base ROM oplus-ims-ext.jar missing; keeping the port's IMS"
         return 2
     fi
     mkdir -p tmp || return 1
@@ -1387,8 +1345,7 @@ _port::patch_ims_stack_for_vndk30() {
     for manifest in "${stale_oat[@]}"; do
         rm -f -- "${image_root}/system_ext/${manifest}" || return 1
     done
-    blue "已启用 Qualcomm HIDL IMS 兼容包并清理旧 oat" \
-        "Enabled the Qualcomm HIDL IMS compatibility APK and removed stale oat files"
+    blue "Enabled the Qualcomm HIDL IMS compatibility APK and removed stale oat files"
 }
 
 _port::selinux_find_compiler() {
@@ -1511,7 +1468,7 @@ _port::patch_performance_sepolicy() {
     local policy_version compiler prod_tmp debug_tmp
     policy_version="$(_port::selinux_policy_version)" || return 0
     compiler="$(_port::selinux_find_compiler 2>/dev/null)" || {
-        yellow "未找到兼容 secilc，保留 donor 预编译策略" "Compatible secilc unavailable; keeping donor precompiled policy"
+        yellow "Compatible secilc unavailable; keeping donor precompiled policy"
         return 0
     }
     mkdir -p "${odm_dir}" || return 1
@@ -1524,7 +1481,7 @@ _port::patch_performance_sepolicy() {
         "${vendor_cil}" "${vendor_public}" "${system_ext_cil}" "${product_cil}" \
         "${image_root}/odm/etc/selinux/odm_sepolicy.cil" 2>/dev/null; then
         rm -f "${prod_tmp}" "${debug_tmp}"
-        yellow "性能策略预编译失败，保留 donor 策略" "Performance policy precompile failed; keeping donor policy"
+        yellow "Performance policy precompile failed; keeping donor policy"
         return 0
     fi
     if ! "${compiler}" -m -M true -G -N -c "${policy_version%%.*}" \
@@ -1534,11 +1491,105 @@ _port::patch_performance_sepolicy() {
         "${vendor_debug_cil}" "${vendor_public_debug}" "${system_ext_debug_cil}" "${product_debug_cil}" \
         "${image_root}/odm/etc/selinux/odm_sepolicy.cil" 2>/dev/null; then
         rm -f "${prod_tmp}" "${debug_tmp}"
-        yellow "性能 debug 策略预编译失败，保留 donor 策略" "Performance debug policy precompile failed; keeping donor policy"
+        yellow "Performance debug policy precompile failed; keeping donor policy"
         return 0
     fi
     mv -f "${prod_tmp}" "${odm_dir}/precompiled_sepolicy" || return 1
     mv -f "${debug_tmp}" "${odm_dir}/precompiled_sepolicy_debug" || return 1
+}
+
+# OnePlus 8 Pro on Android 17: extra vendor rules (devices/OnePlus8Pro/a17_fixes).
+# The phone compiles the policy at boot, so a rule that does not compile would
+# leave it unable to start: test both policies here and undo on any error.
+_port::patch_op8pro_sepolicy() {
+    [[ "${base_product_device:-}" == OnePlus8Pro && "${port_android_version:-}" == 17 ]] || return 0
+    local rules="devices/OnePlus8Pro/a17_fixes/sepolicy.cil" images="build/portrom/images"
+    local vendor_dir="${images}/vendor/etc/selinux" suffix target added=0
+    [[ -f "${rules}" && -f "${vendor_dir}/vendor_sepolicy.cil" ]] || return 0
+    if ! _port::selinux_find_compiler >/dev/null 2>&1; then
+        yellow "secilc unavailable; skipping the OnePlus 8 Pro policy rules"
+        return 0
+    fi
+    mkdir -p tmp || return 1
+    for suffix in "" _debug; do
+        target="${vendor_dir}/vendor_sepolicy${suffix}.cil"
+        [[ -f "${target}" ]] || continue
+        # A policy that already fails says nothing about these rules.
+        if ! _port::selinux_policy_compiles "${suffix}" >/dev/null 2>&1; then
+            yellow "${target##*/} does not compile as it is; OnePlus 8 Pro rules not added"
+            continue
+        fi
+        cp -p -- "${target}" tmp/op8pro.cil.orig || return 1
+        if python3 bin/cil_add_rules.py "${rules}" "${target}" "${images}/system/system/etc/selinux/plat_sepolicy.cil" \
+                "${vendor_dir}/plat_pub_versioned${suffix}.cil" \
+                "${images}/system_ext/etc/selinux/system_ext_sepolicy${suffix}.cil" \
+                "${images}/product/etc/selinux/product_sepolicy${suffix}.cil" \
+                && _port::selinux_policy_compiles "${suffix}"; then
+            added=$((added + 1))
+        else
+            cat tmp/op8pro.cil.orig > "${target}" || return 1
+            yellow "OnePlus 8 Pro rules do not compile in ${target##*/}; undone"
+        fi
+        rm -f tmp/op8pro.cil.orig
+    done
+    [[ ${added} -eq 0 ]] || green "OnePlus 8 Pro: Android 17 policy rules added and compiled"
+}
+
+# Does the split policy in the image tree compile? $1 is "" or "_debug".
+# The bundled secilc predates Android 17's nlmsg permissions and policycaps, so
+# it gets copies without those statements. The result is only good as a check.
+_port::selinux_policy_compiles() {
+    local suffix="$1" images="build/portrom/images" version work file rc
+    local -a inputs=()
+    version="$(_port::selinux_policy_version)" || return 1
+    work="$(mktemp -d tmp/cil.XXXXXX)" || return 1
+    for file in system/system/etc/selinux/plat_sepolicy.cil \
+        {system/system,system_ext,product}/etc/selinux/mapping/"${version}"{,.compat}.cil \
+        vendor/etc/selinux/{plat_pub_versioned,vendor_sepolicy}"${suffix}".cil \
+        {system_ext/etc/selinux/system_ext,product/etc/selinux/product}_sepolicy"${suffix}".cil \
+        odm/etc/selinux/odm_sepolicy.cil; do
+        [[ -f "${images}/${file}" ]] || continue
+        inputs+=("${work}/${file//\//_}")
+        sed '/(nlmsg /d;/^(policycap /d' "${images}/${file}" > "${inputs[-1]}" || { rm -rf "${work}"; return 1; }
+    done
+    "$(_port::selinux_find_compiler)" -m -M true -G -N -c "${version%%.*}" \
+        -o "${work}/policy" -f /dev/null "${inputs[@]}"
+    rc=$?
+    rm -rf "${work}"
+    return "${rc}"
+}
+
+# OnePlus 8 Pro on Android 17: haptics node permissions and CPU battery tuning.
+_port::apply_op8pro_a17_fixes() {
+    [[ "${base_product_device:-}" == OnePlus8Pro && "${port_android_version:-}" == 17 ]] || return 0
+    local images="build/portrom/images" src="devices/OnePlus8Pro/a17_fixes" name
+    local ueventd="${images}/vendor/ueventd.rc"
+    [[ -f "${ueventd}" ]] || ueventd="${images}/vendor/etc/ueventd.rc"
+    if [[ -f "${ueventd}" ]] && ! grep -q '^/dev/awinic_haptic' "${ueventd}"; then
+        printf '\n# RichTap haptics\n/dev/awinic_haptic        0666   system     audio\n' >> "${ueventd}" || return 1
+    fi
+    # Without this type in the ROM the service could not leave init's domain.
+    if ! grep -qx '(type fixcpufreqtest_exec)' "${images}/system_ext/etc/selinux/system_ext_sepolicy.cil" 2>/dev/null; then
+        yellow "fixcpufreqtest domain missing; skipping the CPU battery tuning"
+        return 0
+    fi
+    local fc="${images}/config/system_ext_file_contexts" fs="${images}/config/system_ext_fs_config"
+    [[ -f "${fc}" && -f "${fs}" ]] || return 0
+    mkdir -p "${images}/system_ext/bin" "${images}/system_ext/etc/init" || return 1
+    cp -f "${src}/op8pro-cpu-battery.sh" "${images}/system_ext/bin/" || return 1
+    cp -f "${src}/op8pro-cpu-battery.rc" "${images}/system_ext/etc/init/" || return 1
+    chmod 0755 "${images}/system_ext/bin/op8pro-cpu-battery.sh"
+    chmod 0644 "${images}/system_ext/etc/init/op8pro-cpu-battery.rc"
+    sed -i '/op8pro-cpu-battery/d' "${fc}" "${fs}" || return 1
+    {
+        echo '/system_ext/bin/op8pro-cpu-battery\.sh u:object_r:fixcpufreqtest_exec:s0'
+        echo '/system_ext/etc/init/op8pro-cpu-battery\.rc u:object_r:system_file:s0'
+    } >> "${fc}"
+    {
+        echo 'system_ext/bin/op8pro-cpu-battery.sh 0 2000 0755'
+        echo 'system_ext/etc/init/op8pro-cpu-battery.rc 0 0 0644'
+    } >> "${fs}"
+    green "OnePlus 8 Pro: haptics permission and CPU battery tuning added"
 }
 
 _port::patch_display_panel_sepolicy() {
@@ -1658,8 +1709,7 @@ _port::postdata_patch_selinux_contexts() {
     local runtime_contexts="${images_root}/vendor/etc/selinux/vendor_file_contexts"
 
     if [[ ! -f "${config_contexts}" ]]; then
-        error "缺少 vendor_file_contexts，无法修复 EROFS 标签: ${config_contexts}" \
-            "vendor_file_contexts is missing; cannot fix EROFS labels: ${config_contexts}"
+        error "vendor_file_contexts is missing; cannot fix EROFS labels: ${config_contexts}"
         return 1
     fi
     _port::postdata_backup_once "${config_contexts}" \
@@ -1674,11 +1724,9 @@ _port::postdata_patch_selinux_contexts() {
             "${backup_root}/originals/selinux/vendor_file_contexts" || return 1
         _port::postdata_patch_selinux_context_file "${runtime_contexts}" || return 1
     else
-        yellow "未找到运行时 vendor_file_contexts，跳过运行时标签补丁" \
-            "Runtime vendor_file_contexts is absent; skipping runtime label patch"
+        yellow "Runtime vendor_file_contexts is absent; skipping runtime label patch"
     fi
-    green "Android 17 SELinux 标签已修复（vendor overlay、/dev/ion）" \
-        "Android 17 SELinux labels fixed (vendor overlays and /dev/ion)"
+    green "Android 17 SELinux labels fixed (vendor overlays and /dev/ion)"
 }
 
 _port::postdata_install_omapi_manifest() {
@@ -1688,14 +1736,12 @@ _port::postdata_install_omapi_manifest() {
     local target_file="${images_root}/odm/etc/vintf/manifest/secure_element_omapi_service.xml"
 
     if [[ ! -f "${source_file}" ]]; then
-        error "缺少 Android 17 OMAPI VINTF 片段: ${source_file}" \
-            "Android 17 OMAPI VINTF fragment is missing: ${source_file}"
+        error "Android 17 OMAPI VINTF fragment is missing: ${source_file}"
         return 1
     fi
     mkdir -p "$(dirname "${target_file}")" || return 1
     if cmp -s "${source_file}" "${target_file}"; then
-        green "android.se.omapi VINTF 声明已存在，保留当前文件" \
-            "android.se.omapi VINTF declaration is already present"
+        green "android.se.omapi VINTF declaration is already present"
         return 0
     fi
     _port::postdata_backup_once "${target_file}" \
@@ -1703,12 +1749,10 @@ _port::postdata_install_omapi_manifest() {
     cp -p -- "${source_file}" "${target_file}" || return 1
     if ! grep -Eq '<name>android\.se\.omapi</name>|<name>ISecureElementService</name>|<instance>default</instance>' \
         "${target_file}"; then
-        error "安装后的 OMAPI VINTF 片段校验失败" \
-            "Installed OMAPI VINTF fragment failed validation"
+        error "Installed OMAPI VINTF fragment failed validation"
         return 1
     fi
-    green "已补齐 android.se.omapi/ISecureElementService VINTF 声明" \
-        "Added android.se.omapi/ISecureElementService VINTF declaration"
+    green "Added android.se.omapi/ISecureElementService VINTF declaration"
 }
 
 _port::postdata_disable_incompatible_loc_sys_service() {
@@ -1718,8 +1762,7 @@ _port::postdata_disable_incompatible_loc_sys_service() {
     local temp_file
 
     [[ -f "${rc_file}" ]] || {
-        yellow "未找到 loc_sys_service.rc，跳过旧 vendor GNSS AIDL 客户端修复" \
-            "loc_sys_service.rc is absent; skipping the legacy-vendor GNSS AIDL client fix"
+        yellow "loc_sys_service.rc is absent; skipping the legacy-vendor GNSS AIDL client fix"
         return 0
     }
 
@@ -1766,8 +1809,7 @@ _port::postdata_disable_incompatible_loc_sys_service() {
             END { exit(have_disabled ? 0 : 1) }
         ' "${rc_file}" > "${temp_file}" || {
             rm -f -- "${temp_file}"
-            error "无法禁用不兼容的 loc_sys_service" \
-                "Could not disable the incompatible loc_sys_service"
+            error "Could not disable the incompatible loc_sys_service"
             return 1
         }
         mv -f -- "${temp_file}" "${rc_file}" || return 1
@@ -1776,12 +1818,10 @@ _port::postdata_disable_incompatible_loc_sys_service() {
     if ! grep -Eq '^[[:space:]]+disabled[[:space:]]*$' "${rc_file}" \
         || grep -Eq '^[[:space:]]*start[[:space:]]+loc_sys_service[[:space:]]*$' "${rc_file}" \
         || grep -Eq '^on[[:space:]]+early-boot[[:space:]]*$' "${rc_file}"; then
-        error "loc_sys_service 禁用校验失败" \
-            "loc_sys_service disable validation failed"
+        error "loc_sys_service disable validation failed"
         return 1
     fi
-    green "已禁用依赖 AIDL GNSS 的 loc_sys_service，保留旧 HIDL GNSS" \
-        "Disabled the AIDL-dependent loc_sys_service; legacy HIDL GNSS remains enabled"
+    green "Disabled the AIDL-dependent loc_sys_service; legacy HIDL GNSS remains enabled"
 }
 
 _port::postdata_patch_framework_vintf_compat() {
@@ -1803,13 +1843,11 @@ _port::postdata_patch_framework_vintf_compat() {
     )
 
     [[ -d "${matrix_dir}" ]] || {
-        error "缺少 framework VINTF 目录: ${matrix_dir}" \
-            "Framework VINTF directory is missing: ${matrix_dir}"
+        error "Framework VINTF directory is missing: ${matrix_dir}"
         return 1
     }
     [[ -f "${device_matrix}" ]] || {
-        error "缺少 device compatibility matrix: ${device_matrix}" \
-            "Device compatibility matrix is missing: ${device_matrix}"
+        error "Device compatibility matrix is missing: ${device_matrix}"
         return 1
     }
 
@@ -1818,8 +1856,7 @@ _port::postdata_patch_framework_vintf_compat() {
     # the vendor before ActivityTaskManager can consider the build consistent.
     if [[ -f "${fcm5_target}" ]]; then
         if ! grep -Eq '<compatibility-matrix[^>]*level="5"' "${fcm5_target}"; then
-            error "现有 compatibility_matrix.5.xml 不是 FCM 5 矩阵" \
-                "Existing compatibility_matrix.5.xml is not an FCM 5 matrix"
+            error "Existing compatibility_matrix.5.xml is not an FCM 5 matrix"
             return 1
         fi
     else
@@ -1831,8 +1868,7 @@ _port::postdata_patch_framework_vintf_compat() {
             fi
         done
         if [[ -z "${fcm5_source}" ]]; then
-            error "找不到可信的 FCM 5 compatibility matrix 来源" \
-                "Could not find a trusted FCM 5 compatibility matrix source"
+            error "Could not find a trusted FCM 5 compatibility matrix source"
             return 1
         fi
         _port::postdata_backup_once "${fcm5_target}" \
@@ -1840,12 +1876,10 @@ _port::postdata_patch_framework_vintf_compat() {
         mkdir -p "${matrix_dir}" || return 1
         cp -p -- "${fcm5_source}" "${fcm5_target}" || return 1
         if ! grep -Eq '<compatibility-matrix[^>]*level="5"' "${fcm5_target}"; then
-            error "安装后的 FCM 5 compatibility matrix 校验失败" \
-                "Installed FCM 5 compatibility matrix failed validation"
+            error "Installed FCM 5 compatibility matrix failed validation"
             return 1
         fi
-        green "已补齐 FCM 5 framework compatibility matrix" \
-            "Installed the FCM 5 framework compatibility matrix"
+        green "Installed the FCM 5 framework compatibility matrix"
     fi
 
     # The reused vendor boots a 4.19.325 kernel.  A stock V17 FCM 5 matrix
@@ -1869,8 +1903,7 @@ _port::postdata_patch_framework_vintf_compat() {
             END { exit(inserted ? 0 : 1) }
         ' "${fcm5_target}" > "${temp_file}" || {
             rm -f -- "${temp_file}"
-            error "无法在 FCM 5 matrix 中加入 4.19 内核兼容项" \
-                "Could not add the 4.19 kernel compatibility entry to FCM 5"
+            error "Could not add the 4.19 kernel compatibility entry to FCM 5"
             return 1
         }
         mv -f -- "${temp_file}" "${fcm5_target}" || return 1
@@ -1893,16 +1926,14 @@ _port::postdata_patch_framework_vintf_compat() {
             END { exit(inserted ? 0 : 1) }
         ' "${device_matrix}" > "${temp_file}" || {
             rm -f -- "${temp_file}"
-            error "无法在 framework matrix 中加入 sepolicy 30.0" \
-                "Could not add sepolicy 30.0 to the framework matrix"
+            error "Could not add sepolicy 30.0 to the framework matrix"
             return 1
         }
         mv -f -- "${temp_file}" "${device_matrix}" || return 1
     fi
 
     [[ -f "${system_ext_manifest}" ]] || {
-        error "缺少 system_ext framework manifest: ${system_ext_manifest}" \
-            "system_ext framework manifest is missing: ${system_ext_manifest}"
+        error "system_ext framework manifest is missing: ${system_ext_manifest}"
         return 1
     }
     if ! awk '
@@ -1925,8 +1956,7 @@ _port::postdata_patch_framework_vintf_compat() {
             END { exit(inserted ? 0 : 1) }
         ' "${system_ext_manifest}" > "${temp_file}" || {
             rm -f -- "${temp_file}"
-            error "无法在 system_ext manifest 中加入 vendor-ndk 30" \
-                "Could not add vendor-ndk 30 to the system_ext manifest"
+            error "Could not add vendor-ndk 30 to the system_ext manifest"
             return 1
         }
         mv -f -- "${temp_file}" "${system_ext_manifest}" || return 1
@@ -1977,8 +2007,7 @@ _port::postdata_patch_framework_vintf_compat() {
             END { exit(inserted ? 0 : 1) }
         ' "${device_matrix}" > "${temp_file}" || {
             rm -f -- "${temp_file}"
-            error "无法在 device compatibility matrix 中加入旧 HAL 兼容项" \
-                "Could not add legacy HAL compatibility entries to the device matrix"
+            error "Could not add legacy HAL compatibility entries to the device matrix"
             return 1
         }
         mv -f -- "${temp_file}" "${device_matrix}" || return 1
@@ -1988,12 +2017,10 @@ _port::postdata_patch_framework_vintf_compat() {
         || ! grep -Fq '<sepolicy-version>30.0</sepolicy-version>' "${device_matrix}" \
         || ! grep -Fq '<name>android.hardware.memtrack</name>' "${device_matrix}" \
         || ! grep -Fq '<name>ILocHidlGnss</name>' "${device_matrix}"; then
-        error "framework VINTF 兼容项最终校验失败" \
-            "Final framework VINTF compatibility validation failed"
+        error "Final framework VINTF compatibility validation failed"
         return 1
     fi
-    green "已加入 Android 11 vendor 的 FCM5/VNDK30 与旧 HAL 兼容项" \
-        "Added FCM5/VNDK30 and legacy HAL compatibility for the Android 11 vendor"
+    green "Added FCM5/VNDK30 and legacy HAL compatibility for the Android 11 vendor"
 }
 
 _port::postdata_patch_nfc_defaults() {
@@ -2003,8 +2030,7 @@ _port::postdata_patch_nfc_defaults() {
     local temp_file
 
     if [[ ! -f "${prop_file}" ]]; then
-        yellow "缺少 my_product/build.prop，跳过 NFC 默认值修复" \
-            "my_product/build.prop is missing; skipping NFC default properties"
+        yellow "my_product/build.prop is missing; skipping NFC default properties"
         return 0
     fi
 
@@ -2039,11 +2065,10 @@ _port::postdata_patch_nfc_defaults() {
     if [[ "$(grep -cFx 'persist.nfc.smartcard.recorder.enable=false' "${prop_file}")" -ne 1 ]] \
         || [[ "$(grep -cFx 'persist.nfc.vendor_debug_enabled=false' "${prop_file}")" -ne 1 ]] \
         || [[ "$(grep -cFx 'persist.nfc.snoop_log_mode=filtered' "${prop_file}")" -ne 1 ]]; then
-        error "NFC 默认属性最终校验失败" "Final NFC default property validation failed"
+        error "Final NFC default property validation failed"
         return 1
     fi
-    green "已关闭 NFC 调试/智能卡记录默认值" \
-        "Disabled NFC debug and smart-card recording by default"
+    green "Disabled NFC debug and smart-card recording by default"
 }
 
 _port::postdata_install_vendor_ueventd_compat() {
@@ -2058,24 +2083,21 @@ _port::postdata_install_vendor_ueventd_compat() {
     # instead, so without this tiny bridge all legacy /dev permissions and
     # firmware_directories rules are silently skipped by ueventd.
     if [[ ! -f "${legacy_file}" ]]; then
-        yellow "缺少 legacy vendor/ueventd.rc，跳过 ueventd 兼容桥" \
-            "Legacy vendor/ueventd.rc is missing; skipping the ueventd bridge"
+        yellow "Legacy vendor/ueventd.rc is missing; skipping the ueventd bridge"
         return 0
     fi
 
     if [[ -f "${target_file}" ]]; then
         if grep -Eq '^[[:space:]]*import[[:space:]]+/vendor/ueventd\.rc[[:space:]]*$' \
             "${target_file}"; then
-            green "vendor ueventd 兼容桥已存在" \
-                "Vendor ueventd compatibility bridge already exists"
+            green "Vendor ueventd compatibility bridge already exists"
             return 0
         fi
         target_size="$(stat -c '%s' "${target_file}" 2>/dev/null || printf '0')"
         # Do not replace a complete modern vendor ueventd file.  Only replace
         # the old empty/short stub; a full file already contains its own rules.
         if [[ "${target_size}" -gt 1024 ]]; then
-            yellow "保留现有完整 vendor/etc/ueventd.rc（${target_size} bytes）" \
-                "Keeping existing complete vendor/etc/ueventd.rc (${target_size} bytes)"
+            yellow "Keeping existing complete vendor/etc/ueventd.rc (${target_size} bytes)"
             return 0
         fi
     fi
@@ -2089,12 +2111,10 @@ _port::postdata_install_vendor_ueventd_compat() {
         'import /vendor/ueventd.rc' > "${target_file}" || return 1
     chmod 0644 "${target_file}" || return 1
     if ! grep -Eq '^import /vendor/ueventd\.rc$' "${target_file}"; then
-        error "vendor ueventd 兼容桥写入失败" \
-            "Failed to install vendor ueventd compatibility bridge"
+        error "Failed to install vendor ueventd compatibility bridge"
         return 1
     fi
-    green "已补齐 vendor/etc/ueventd.rc → /vendor/ueventd.rc 兼容桥" \
-        "Added vendor/etc/ueventd.rc -> /vendor/ueventd.rc compatibility bridge"
+    green "Added vendor/etc/ueventd.rc -> /vendor/ueventd.rc compatibility bridge"
 }
 
 _port::postdata_replace_audio_effect_center() {
@@ -2128,13 +2148,11 @@ _port::postdata_replace_audio_effect_center() {
         fi
     done
     if [[ -z "${source_img}" ]]; then
-        yellow "找不到原始 Android 17 my_product.img，跳过 AudioEffectCenter 修复" \
-            "Original Android 17 my_product.img is unavailable; skipping AudioEffectCenter fix"
+        yellow "Original Android 17 my_product.img is unavailable; skipping AudioEffectCenter fix"
         return 0
     fi
     if [[ ! -x "${gettype_tool}" || ! -x "${erofs_tool}" ]]; then
-        error "缺少 EROFS 提取工具，无法恢复 Android 17 AudioEffectCenter" \
-            "EROFS extraction tools are missing; cannot restore Android 17 AudioEffectCenter"
+        error "EROFS extraction tools are missing; cannot restore Android 17 AudioEffectCenter"
         return 1
     fi
 
@@ -2145,8 +2163,7 @@ _port::postdata_replace_audio_effect_center() {
             if ! "${erofs_tool}" -X /app/AudioEffectCenter -i "${source_img}" \
                 -o "${extract_root}" >/dev/null 2>&1; then
                 rm -rf -- "${extract_root}"
-                error "提取 Android 17 AudioEffectCenter 失败: ${source_img}" \
-                    "Failed to extract Android 17 AudioEffectCenter: ${source_img}"
+                error "Failed to extract Android 17 AudioEffectCenter: ${source_img}"
                 return 1
             fi
             ;;
@@ -2154,15 +2171,13 @@ _port::postdata_replace_audio_effect_center() {
             if [[ ! -f "${imgextractor}" ]] || ! python3 "${imgextractor}" \
                 "${source_img}" "${extract_root}" >/dev/null 2>&1; then
                 rm -rf -- "${extract_root}"
-                error "提取 ext my_product.img 失败: ${source_img}" \
-                    "Failed to extract ext my_product.img: ${source_img}"
+                error "Failed to extract ext my_product.img: ${source_img}"
                 return 1
             fi
             ;;
         *)
             rm -rf -- "${extract_root}"
-            error "无法识别 my_product.img 文件系统: ${source_type:-unknown}" \
-                "Unknown my_product.img filesystem: ${source_type:-unknown}"
+            error "Unknown my_product.img filesystem: ${source_type:-unknown}"
             return 1
             ;;
     esac
@@ -2175,8 +2190,7 @@ _port::postdata_replace_audio_effect_center() {
     fi
     if [[ ! -f "${source_dir}/AudioEffectCenter.apk" ]]; then
         rm -rf -- "${extract_root}"
-        yellow "Android 17 my_product 未提供 AudioEffectCenter，保留移植包当前版本" \
-            "Android 17 my_product has no AudioEffectCenter; keeping the port version"
+        yellow "Android 17 my_product has no AudioEffectCenter; keeping the port version"
         return 0
     fi
 
@@ -2198,13 +2212,11 @@ _port::postdata_replace_audio_effect_center() {
     target_file="${target_dir}/AudioEffectCenter.apk"
     if ! cmp -s "${source_dir}/AudioEffectCenter.apk" "${target_file}"; then
         rm -rf -- "${extract_root}"
-        error "AudioEffectCenter APK 替换后校验失败" \
-            "AudioEffectCenter APK failed verification after replacement"
+        error "AudioEffectCenter APK failed verification after replacement"
         return 1
     fi
     rm -rf -- "${extract_root}"
-    green "已恢复 Android 17 AudioEffectCenter APK/vdex（来源 ${source_img}）" \
-        "Restored Android 17 AudioEffectCenter APK/vdex from ${source_img}"
+    green "Restored Android 17 AudioEffectCenter APK/vdex from ${source_img}"
 }
 
 _port::postdata_map_dir() {
@@ -2320,8 +2332,7 @@ _port::postdata_install_mapping() {
         [[ "${name}" == "30.0.compat.cil" && "${partition}" != "system" ]] && file_required="false"
         target_file="${target_dir}/${name}"
         if _port::postdata_map_file_valid "${target_file}"; then
-            blue "已存在有效 ${partition}/${name}，保留当前文件" \
-                "Keeping existing valid ${partition}/${name}"
+            blue "Keeping existing valid ${partition}/${name}"
             continue
         fi
 
@@ -2329,12 +2340,10 @@ _port::postdata_install_mapping() {
         if [[ -z "${source_dir}" || ! -f "${source_file}" ]] \
             || ! _port::postdata_map_file_valid "${source_file}"; then
             if [[ "${file_required}" == "true" ]]; then
-                error "缺少可信 SELinux mapping: ${partition}/${name}" \
-                    "Missing trusted SELinux mapping: ${partition}/${name}"
+                error "Missing trusted SELinux mapping: ${partition}/${name}"
                 return 1
             fi
-            yellow "来源没有可用 ${partition}/${name}，跳过可选文件" \
-                "No usable ${partition}/${name} in source; skipping optional file"
+            yellow "No usable ${partition}/${name} in source; skipping optional file"
             continue
         fi
 
@@ -2343,13 +2352,11 @@ _port::postdata_install_mapping() {
         mkdir -p "${target_dir}" || return 1
         cp -p -- "${source_file}" "${target_file}" || return 1
         if ! _port::postdata_map_file_valid "${target_file}"; then
-            error "安装后 SELinux mapping 校验失败: ${target_file}" \
-                "SELinux mapping validation failed after install: ${target_file}"
+            error "SELinux mapping validation failed after install: ${target_file}"
             return 1
         fi
         installed=1
-        blue "补齐 ${partition}/${name}（来源 ${source_root}）" \
-            "Installed ${partition}/${name} from ${source_root}"
+        blue "Installed ${partition}/${name} from ${source_root}"
     done
 
     return 0
@@ -2377,12 +2384,10 @@ _port::postdata_prepare_mapping() {
 
     source_root="$(_port::postdata_map_source_root 2>/dev/null || true)"
     if [[ -z "${source_root}" ]]; then
-        error "找不到可信 Android 16/30.0 SELinux mapping 来源" \
-            "Could not find a trusted Android 16/30.0 SELinux mapping source"
+        error "Could not find a trusted Android 16/30.0 SELinux mapping source"
         return 1
     fi
-    blue "使用 SELinux 30.0 mapping 来源: ${source_root}" \
-        "Using SELinux 30.0 mapping source: ${source_root}"
+    blue "Using SELinux 30.0 mapping source: ${source_root}"
 
     _port::postdata_install_mapping "${source_root}" "${images_root}" "${backup_root}" system true || return 1
     _port::postdata_install_mapping "${source_root}" "${images_root}" "${backup_root}" system_ext true || return 1
@@ -2392,13 +2397,11 @@ _port::postdata_prepare_mapping() {
         "${images_root}/system/system/etc/selinux/mapping/30.0.cil" \
         "${images_root}/system/system/etc/selinux/mapping/30.0.compat.cil"; do
         if ! _port::postdata_map_file_valid "${_postdata_map}"; then
-            error "最终 system 30.0 mapping 无效: ${_postdata_map}" \
-                "Final system 30.0 mapping is invalid: ${_postdata_map}"
+            error "Final system 30.0 mapping is invalid: ${_postdata_map}"
             return 1
         fi
         _postdata_map_hash="$(port_sha256_file "${_postdata_map}")" || return 1
-        blue "SELinux mapping SHA-256: ${_postdata_map_hash}" \
-            "SELinux mapping SHA-256: ${_postdata_map_hash}"
+        blue "SELinux mapping SHA-256: ${_postdata_map_hash}"
     done
 }
 
@@ -2426,8 +2429,7 @@ _port::stage_postdata_compat() {
     case "${port_android_version:-}" in
         16|17) ;;
         *)
-            blue "跳过 Android 16/17 开机后兼容修复（当前 Android ${port_android_version:-unknown}）" \
-                "Skipping Android 16/17 post-data compatibility fixes (Android ${port_android_version:-unknown})"
+            blue "Skipping Android 16/17 post-data compatibility fixes (Android ${port_android_version:-unknown})"
             return 0
             ;;
     esac
@@ -2469,32 +2471,28 @@ _port::stage_postdata_compat() {
                 mv -f -- "${qspm_tmp}" "${qspm_policy}" || return 1
             fi
             if [[ "$(grep -cFx 'renameat2: 1' "${qspm_policy}")" -ne 1 ]]; then
-                error "qspm.policy 中 renameat2: 1 数量异常" "qspm.policy has an invalid renameat2 rule count"
+                error "qspm.policy has an invalid renameat2 rule count"
                 return 1
             fi
-            green "Android 17 qspm 已放行 renameat2" "Android 17 qspm allows renameat2"
+            green "Android 17 qspm allows renameat2"
         else
-            yellow "未找到 ${qspm_policy}，跳过 qspm 修复" \
-                "${qspm_policy} not found; skipping qspm fix"
+            yellow "${qspm_policy} not found; skipping qspm fix"
         fi
     fi
 
     # The Wi-Fi resource guard is shared by Android 16 and Android 17.  It is
     # intentionally the only compatibility edit applied to Android 16 here.
     if [[ ! -f "${wifi_rro}" ]]; then
-        yellow "未找到 OplusWifiResource.apk，跳过 Wi-Fi RRO 修复" \
-            "OplusWifiResource.apk not found; skipping Wi-Fi RRO fix"
+        yellow "OplusWifiResource.apk not found; skipping Wi-Fi RRO fix"
         return 0
     fi
     if [[ ! -f "${framework_res}" || ! -f "${oplus_framework_res}" ]]; then
-        yellow "缺少 Android 17 framework 资源，跳过 Wi-Fi RRO 修复" \
-            "Android 17 framework resources are incomplete; skipping Wi-Fi RRO fix"
+        yellow "Android 17 framework resources are incomplete; skipping Wi-Fi RRO fix"
         return 0
     fi
     for _postdata_tool in "${apkeditor_jar}" "${aapt2}" "${apksigner}" "${signing_key}" "${signing_cert}"; do
         if [[ ! -f "${_postdata_tool}" ]]; then
-            error "缺少 Android 17 RRO 工具或签名材料: ${_postdata_tool}" \
-                "Missing Android 17 RRO tool or signing material: ${_postdata_tool}"
+            error "Missing Android 17 RRO tool or signing material: ${_postdata_tool}"
             return 1
         fi
     done
@@ -2502,8 +2500,7 @@ _port::stage_postdata_compat() {
     _port::postdata_backup_once "${wifi_rro}" "${backup_root}/originals/OplusWifiResource.apk" || return 1
     original_meta="$(_port::postdata_badging_lines "${wifi_rro}")"
     if [[ -z "${original_meta}" ]]; then
-        error "无法读取 OplusWifiResource.apk 的 manifest 元数据" \
-            "Could not read OplusWifiResource.apk manifest metadata"
+        error "Could not read OplusWifiResource.apk manifest metadata"
         return 1
     fi
 
@@ -2511,12 +2508,10 @@ _port::stage_postdata_compat() {
     # re-sign; keeps the stage idempotent.
     if _port::postdata_wifi_bool_true "${wifi_rro}"; then
         if ! "${apksigner}" verify --verbose "${wifi_rro}" >/dev/null 2>&1; then
-            error "现有 OplusWifiResource.apk 签名验证失败" \
-                "Existing OplusWifiResource.apk failed signature verification"
+            error "Existing OplusWifiResource.apk failed signature verification"
             return 1
         fi
-        green "OplusWifiResource.apk 已是兼容配置，跳过重编译" \
-            "OplusWifiResource.apk already has the compatibility flag"
+        green "OplusWifiResource.apk already has the compatibility flag"
         return 0
     fi
 
@@ -2528,60 +2523,52 @@ _port::stage_postdata_compat() {
     if ! java -jar "${apkeditor_jar}" d -f -t xml \
         -i "${wifi_rro}" -o "${decoded_dir}" \
         -framework "${framework_res}" -framework "${oplus_framework_res}"; then
-        error "使用 APKEditor 解码 OplusWifiResource.apk 失败" \
-            "APKEditor failed to decode OplusWifiResource.apk"
+        error "APKEditor failed to decode OplusWifiResource.apk"
         return 1
     fi
 
     bool_file="$(grep -R -l --include='bools.xml' 'config_wifiChannelUtilizationOverrideEnabled' \
         "${decoded_dir}" 2>/dev/null | head -n 1)"
     if [[ -z "${bool_file}" ]]; then
-        error "RRO 中不存在 config_wifiChannelUtilizationOverrideEnabled" \
-            "RRO does not contain config_wifiChannelUtilizationOverrideEnabled"
+        error "RRO does not contain config_wifiChannelUtilizationOverrideEnabled"
         return 1
     fi
     sed -E -i \
         's#(<bool[[:space:]]+name="config_wifiChannelUtilizationOverrideEnabled">)[^<]*(</bool>)#\1true\2#' \
         "${bool_file}"
     if ! grep -Eq '<bool[[:space:]]+name="config_wifiChannelUtilizationOverrideEnabled">true</bool>' "${bool_file}"; then
-        error "写入 Wi-Fi channel utilization 兼容值失败" \
-            "Failed to set the Wi-Fi channel utilization compatibility value"
+        error "Failed to set the Wi-Fi channel utilization compatibility value"
         return 1
     fi
 
     if ! java -jar "${apkeditor_jar}" b -f \
         -i "${decoded_dir}" -o "${unsigned_apk}" \
         -framework "${framework_res}" -framework "${oplus_framework_res}"; then
-        error "使用 APKEditor 重编译 OplusWifiResource.apk 失败" \
-            "APKEditor failed to rebuild OplusWifiResource.apk"
+        error "APKEditor failed to rebuild OplusWifiResource.apk"
         return 1
     fi
     if ! "${apksigner}" sign --in "${unsigned_apk}" --out "${signed_apk}" \
         --key "${signing_key}" --cert "${signing_cert}" \
         --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true; then
-        error "OplusWifiResource.apk 签名失败" "Failed to sign OplusWifiResource.apk"
+        error "Failed to sign OplusWifiResource.apk"
         return 1
     fi
     if ! "${apksigner}" verify --verbose "${signed_apk}"; then
-        error "重编译后的 OplusWifiResource.apk 签名验证失败" \
-            "Rebuilt OplusWifiResource.apk failed signature verification"
+        error "Rebuilt OplusWifiResource.apk failed signature verification"
         return 1
     fi
     if ! _port::postdata_wifi_bool_true "${signed_apk}"; then
-        error "重编译 APK 的 Wi-Fi 兼容值不是 true" \
-            "Rebuilt APK does not contain the Wi-Fi compatibility value"
+        error "Rebuilt APK does not contain the Wi-Fi compatibility value"
         return 1
     fi
     rebuilt_meta="$(_port::postdata_badging_lines "${signed_apk}")"
     if [[ "${original_meta}" != "${rebuilt_meta}" ]]; then
-        error "RRO manifest/overlay 元数据发生变化，拒绝替换" \
-            "RRO manifest/overlay metadata changed; refusing replacement"
+        error "RRO manifest/overlay metadata changed; refusing replacement"
         return 1
     fi
 
     chmod --reference="${wifi_rro}" "${signed_apk}" 2>/dev/null || true
     cp -p -- "${signed_apk}" "${wifi_rro}" || return 1
-    green "Android 17 OplusWifiResource.apk 修复并签名完成" \
-        "Android 17 OplusWifiResource.apk rebuilt and signed"
+    green "Android 17 OplusWifiResource.apk rebuilt and signed"
     return 0
 }

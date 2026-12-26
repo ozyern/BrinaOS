@@ -1,0 +1,30 @@
+; Android 17 rules for the OnePlus 8 Pro, from a working ColorOS 17 port.
+; One statement per line: bin/cil_add_rules.py skips a line when the ROM does not
+; declare one of its types (an unknown type would stop the policy from loading).
+; ux_task / ux_task_app: priority hints for the foreground app
+(genfscon proc /oplus_scheduler/sched_assist/ux_task (u object_r oplus_scheduler_sched_assist_proc ((s0) (s0))))
+(genfscon proc /oplus_scheduler/sched_assist/ux_task_app (u object_r oplus_imflag_app_proc ((s0) (s0))))
+(allow system_server oplus_scheduler_sched_assist_proc (dir (search)))
+(allow system_server oplus_imflag_app_proc (file (getattr open read write ioctl)))
+(allow appdomain oplus_scheduler_sched_assist_proc (dir (search)))
+(allow appdomain oplus_imflag_app_proc (file (getattr open read write ioctl)))
+(allow bluetooth oplus_scheduler_sched_assist_proc (dir (search)))
+(allow bluetooth oplus_imflag_app_proc (file (getattr open read write ioctl)))
+(allow network_stack oplus_scheduler_sched_assist_proc (dir (search)))
+(allow network_stack oplus_imflag_app_proc (file (getattr open read write ioctl)))
+(allow vendor_qtidataservices_app oplus_scheduler_sched_assist_proc (dir (search)))
+(allow vendor_qtidataservices_app oplus_imflag_app_proc (file (getattr open read write ioctl)))
+; perf HAL looks up its clients
+(allow vendor_hal_perf_default surfaceflinger (dir (search)))
+(allow vendor_hal_perf_default system_server (dir (search)))
+; camera post-processing for privileged apps
+(allow priv_app_36 vendor_hal_camera_postproc_hwservice (hwservice_manager (find)))
+(allow priv_app_36 hal_camera_default (binder (call transfer)))
+(allow hal_camera_default priv_app_36 (binder (call transfer)))
+; network statistics in SystemUI
+(allow platform_app sysfs_net (dir (getattr open read search)))
+(allow platform_app sysfs_net (file (getattr open read)))
+(allow platform_app sysfs_net (lnk_file (getattr read)))
+; display HAL calls
+(allow system_server hal_graphics_composer_default (binder (call)))
+(allow platform_app hal_graphics_composer_default (binder (call)))

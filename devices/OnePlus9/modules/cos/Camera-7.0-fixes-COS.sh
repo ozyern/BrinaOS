@@ -1,6 +1,5 @@
 # !/bin/bash
 module_display_name="Camera 7.0 fixes (ColorOS 17)"
-module_display_name_cn="Camera 7.0修复程序(ColorOS 17)"
 module_name=Camera-7.0-fixes-COS
 module_repo=https://github.com/ozyern/BrinaOS
 module_repo_branch=main
